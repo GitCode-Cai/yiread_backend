@@ -5,7 +5,7 @@ podman rm app-svr
 podman pull docker.yiread.tech/yiread/app-svr
 podman run -d \
            --name app-svr \
-           --restart=unless-stopped \
+           --restart unless-stopped \
 		   --network yiread-network
            -p 8080:8080 \
            -p 8443:8443 \
