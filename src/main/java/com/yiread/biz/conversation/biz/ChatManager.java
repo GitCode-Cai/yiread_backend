@@ -16,7 +16,6 @@ import com.yiread.infra.ai.LlmType;
 import com.yiread.infra.ai.OpenRouterStreamingChatModel;
 import com.yiread.infra.ai.YiReadChatOptions;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -507,20 +506,16 @@ public class ChatManager {
     /**
      * 生成视频
      */
-    public VideoResp video(String userId, long cId, String question, String text, List<String> images) {
-        String safeText = StringUtils.defaultIfBlank(text, "");
-        String content = StringUtils.isBlank(safeText) ? question : safeText + System.lineSeparator() + question;
-
+    public VideoResp video(String userId, long cId, String question) {
         ConversationBO conversation = this.conversationManager.getConversationOrThrow(userId, cId);
         UserMessage userMessage = UserMessage.builder()
-                .text(content)
-                .media(this.buildMediaList(images))
+                .text(question)
                 .build();
 
         // 启动生成
         this.messageManager.appendUserMessage(userId, cId, conversation.getUserDocId(), userMessage, null);
         ConversationMessageDO videoStartMessage = this.messageManager.appendAssisantMessage(cId, "正在生成讲解视频...", null, null);
-        VideoDO video = this.videoManager.create(userId, cId, content, images, videoStartMessage);
+        VideoDO video = this.videoManager.create(userId, cId, question, videoStartMessage);
 
         return new VideoResp(
                 IdObfuscateUtils.obfuscateVideoId(video.getId()),

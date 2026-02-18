@@ -1,74 +1,57 @@
 package com.yiread.biz.video.infra;
 
-import com.alibaba.fastjson.JSON;
-import com.yiread.base.err.ErrCodes;
-import com.yiread.base.err.YiReadException;
+import com.yiread.infra.videogen.VideoGenClient;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStreamReader;
-import java.util.List;
+import java.util.Map;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.function.Consumer;
 
 @Slf4j
 public class VideoGeneratorProcess {
-    private static final String[] COMMAND = {"java", "-jar", "placeholder.jar"};
+    private final VideoGenClient videoGenClient;
+    private final long videoId;
+    private final Timer timer;
 
-    private Process process;
-    private Thread processThread;
+    public VideoGeneratorProcess(VideoGenClient videoGenClient, long videoId) {
+        this.videoGenClient = videoGenClient;
+        this.videoId = videoId;
+        this.timer = new Timer("t-videogen-" + videoId, true);
+    }
 
-    public void start(long videoId, String text, List<String> images, Consumer<VideoGeneratorOutput> processor) {
-        if (true) {
-            // mock
-            this.processThread = new Thread(() -> {
-                try {
-                    for (int i = 0; i < 100; i++) {
-                        Thread.sleep(1000);
-                        log.info("video generator progress " + i + "%");
-                        processor.accept(new VideoGeneratorOutput(false, i + "%", null));
-                    }
-                    Thread.sleep(1000);
-                    log.info("video generator done");
-                    processor.accept(new VideoGeneratorOutput(true, "讲解视频生成成功", null));
-                } catch (Exception ex) {
-                    log.error("video generator error", ex);
+    public void start(String text, Consumer<VideoGeneratorOutput> processor) {
+        this.videoGenClient.start(videoId, text);
+
+        Map<String, String> mdcContext = MDC.getCopyOfContextMap();
+        this.timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                MDC.setContextMap(mdcContext);
+
+                VideoGenClient.VideoGenProgress status = videoGenClient.status(videoId);
+                if (status.done()) {
+                    processor.accept(new VideoGeneratorOutput(true, status.progress(), videoGenClient.download(videoId)));
+                    timer.cancel();
+                } else {
+                    processor.accept(new VideoGeneratorOutput(false, status.progress(), null));
                 }
-            }, "t-video-generator-" + videoId);
-            this.processThread.start();
-            return;
-        }
 
-        if (this.processThread != null) {
-            throw new IllegalStateException("process is running");
-        }
-
-        this.processThread = new Thread(() -> {
-            try {
-                String[] command = new String[COMMAND.length + 1];
-                System.arraycopy(COMMAND, 0, command, 0, COMMAND.length);
-                command[COMMAND.length] = String.valueOf(videoId);
-
-                this.process = Runtime.getRuntime().exec(command);
-                var stdout = new BufferedReader(new InputStreamReader(this.process.getInputStream()));
-
-                while (true) {
-                    String line = stdout.readLine();
-                    VideoGeneratorOutput output = JSON.parseObject(line, VideoGeneratorOutput.class);
-                    processor.accept(output);
-                }
-            } catch (Exception ex) {
-                log.error("video generator error", ex);
+                MDC.clear();
             }
-        }, "t-video-generator-" + videoId);
+        }, 0, 10000);
     }
 
     public void terminate() {
-        if (this.processThread == null) {
-            return;
-        }
+        this.videoGenClient.stop(videoId);
+        this.timer.cancel();
+    }
 
-        this.process.destroy();
+    public record VideoGeneratorOutput(
+            boolean done,
+            String progress,
+            byte[] videoBytes) {
     }
 }

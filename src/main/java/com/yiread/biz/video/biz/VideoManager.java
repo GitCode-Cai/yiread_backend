@@ -4,10 +4,13 @@ import com.yiread.base.err.ErrCodes;
 import com.yiread.base.err.YiReadException;
 import com.yiread.biz.conversation.biz.MessageManager;
 import com.yiread.biz.conversation.domain.ConversationMessageDO;
+import com.yiread.biz.conversation.domain.MessageAttachmentDO;
 import com.yiread.biz.video.dao.VideoDAO;
 import com.yiread.biz.video.domain.VideoDO;
 import com.yiread.biz.video.domain.VideoStatus;
 import com.yiread.biz.video.infra.VideoGeneratorProcess;
+import com.yiread.infra.storage.StorageProxy;
+import com.yiread.infra.videogen.VideoGenClient;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class VideoManager {
     private final VideoDAO videoDAO;
     private final MessageManager messageManager;
+    private final VideoGenClient videoGenClient;
+    private final StorageProxy storageProxy;
     private final Map<Long, VideoGeneratorProcess> processes = new ConcurrentHashMap<>();
 
     public VideoDO getVideoOrThrow(String userId, long videoId) {
@@ -35,7 +40,7 @@ public class VideoManager {
         return video;
     }
 
-    public VideoDO create(String userId, long cId, String text, List<String> images, ConversationMessageDO videoStartMessage) {
+    public VideoDO create(String userId, long cId, String text, ConversationMessageDO videoStartMessage) {
         VideoDO video = new VideoDO();
         video.setStatus(VideoStatus.WAITING);
         video.setUserId(userId);
@@ -44,19 +49,30 @@ public class VideoManager {
         video.setUrl("");
         this.videoDAO.save(video);
         long videoId = video.getId();
+        String storagePath = "videos/" + userId + "/" + cId + "/" + videoId + ".mp4";
 
-        VideoGeneratorProcess process = new VideoGeneratorProcess();
-        process.start(videoId, text, images, output -> {
-            if (!output.isDone()) {
-                video.setProgress(output.getProgress());
-                this.videoDAO.save(video);
+        VideoGeneratorProcess process = new VideoGeneratorProcess(this.videoGenClient, videoId);
+        String[] prevProgress = {null};
+        process.start(text, output -> {
+            if (!output.done()) {
+                if (!Objects.equals(prevProgress[0], output.progress())) {
+                    video.setProgress(output.progress());
+                    this.videoDAO.save(video);
 
-                videoStartMessage.getAttachment().setVideoProgress(output.getProgress());
-                this.messageManager.updateMessage(videoStartMessage);
+                    videoStartMessage.setAttachment(new MessageAttachmentDO());
+                    videoStartMessage.getAttachment().setVideoId(videoId);
+                    videoStartMessage.getAttachment().setVideoStatus(VideoStatus.PROCESSING);
+                    videoStartMessage.getAttachment().setVideoProgress(output.progress());
+                    this.messageManager.updateMessage(videoStartMessage);
+
+                    prevProgress[0] = output.progress();
+                }
             } else {
+                String videoUrl = this.storageProxy.uploadFile(storagePath, output.videoBytes(), "video/mp4");
+
                 video.setStatus(VideoStatus.DONE);
-                video.setProgress(output.getProgress());
-                video.setUrl("https://yiread.oss-cn-shanghai.aliyuncs.com/etc/demo.mp4");
+                video.setProgress(output.progress());
+                video.setUrl(videoUrl);
                 this.videoDAO.save(video);
 
                 videoStartMessage.setText("视频已生成");

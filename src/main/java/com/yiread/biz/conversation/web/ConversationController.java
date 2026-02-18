@@ -231,7 +231,7 @@ public class ConversationController {
         String userId = RequestInfo.getUserIdOrThrow();
         long cId = IdObfuscateUtils.parseCid(req.getCid());
 
-        VideoResp resp = this.chatManager.video(userId, cId, req.getQuestion(), req.getText(), req.getImages());
+        VideoResp resp = this.chatManager.video(userId, cId, req.getQuestion());
         return Result.success(resp);
     }
 

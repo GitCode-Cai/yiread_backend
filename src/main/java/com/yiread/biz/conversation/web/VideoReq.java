@@ -15,8 +15,8 @@ public class VideoReq {
     @NotEmpty
     @Schema(description = "用户问题")
     private String question;
-    @Schema(description = "用户引用片段（可选）")
-    private String text;
-    @Schema(description = "图片URL列表（可选）")
-    private List<String> images;
+//    @Schema(description = "用户引用片段（可选）")
+//    private String text;
+//    @Schema(description = "图片URL列表（可选）")
+//    private List<String> images;
 }
