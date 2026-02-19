@@ -12,11 +12,11 @@ RUN adduser app && \
 USER app
 WORKDIR /home/app
 
-COPY nginx.conf /etc/nginx/nginx.conf
+COPY app.jar /home/app
 COPY start.sh /home/app
 COPY application.properties /home/app
-COPY app.jar /home/app
-COPY app-sources.jar /home/app
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY certs /home/app/certs
 
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
 ENV PATH=$JAVA_HOME/bin:$PATH
