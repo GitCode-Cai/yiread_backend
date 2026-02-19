@@ -9,7 +9,6 @@ RUN adduser app && \
     mkdir -p /var/lib/nginx /var/cache/nginx /run/nginx /home/app/logs && \
     chown -R app:app /var/lib/nginx /var/cache/nginx /run/nginx /home/app/logs
 
-USER app
 WORKDIR /home/app
 
 COPY app.jar /home/app
@@ -17,10 +16,11 @@ COPY start.sh /home/app
 COPY application.properties /home/app
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY certs /home/app/certs
+RUN chown -R app:app /home/app
+
+USER app
 
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
 ENV PATH=$JAVA_HOME/bin:$PATH
-
-EXPOSE 80 443
 
 CMD ["./start.sh"]
