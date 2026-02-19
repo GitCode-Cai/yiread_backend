@@ -104,6 +104,7 @@ public class Application implements WebMvcConfigurer {
         registry.addMapping("/**") // 匹配的路径
                 .allowedOrigins(
                         "https://yiread.tech",
+                        "https://www.yiread.tech",
                         "https://test.yiread.tech",
                         "http://localhost:3000")
                 .allowedMethods("POST", "OPTIONS")
