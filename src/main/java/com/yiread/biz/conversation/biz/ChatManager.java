@@ -8,6 +8,7 @@ import com.yiread.biz.conversation.web.VideoResp;
 import com.yiread.biz.document.biz.DocumentManager;
 import com.yiread.biz.document.domain.Chunk;
 import com.yiread.biz.document.domain.GlobalDocumentDO;
+import com.yiread.biz.document.domain.UserDocumentDO;
 import com.yiread.biz.user.biz.UserManager;
 import com.yiread.biz.video.biz.VideoManager;
 import com.yiread.biz.video.domain.VideoDO;
@@ -506,16 +507,22 @@ public class ChatManager {
     /**
      * 生成视频
      */
-    public VideoResp video(String userId, long cId, String question) {
+    public VideoResp video(String userId, long cId, String question, String quoteText) {
         ConversationBO conversation = this.conversationManager.getConversationOrThrow(userId, cId);
         UserMessage userMessage = UserMessage.builder()
                 .text(question)
                 .build();
 
+        GlobalDocumentDO userDoc = this.documentManager.getGlobalDocumentOrThrow(userId, conversation.getUserDocId());
+
+        String text = StringUtils.defaultString(question) + System.lineSeparator()
+                + StringUtils.defaultString(quoteText) + System.lineSeparator()
+                + StringUtils.defaultString(userDoc.getSummary());
+
         // 启动生成
         this.messageManager.appendUserMessage(userId, cId, conversation.getUserDocId(), userMessage, null);
         ConversationMessageDO videoStartMessage = this.messageManager.appendAssisantMessage(cId, "正在生成讲解视频...", null, null);
-        VideoDO video = this.videoManager.create(userId, cId, question, videoStartMessage);
+        VideoDO video = this.videoManager.create(userId, cId, text, videoStartMessage);
 
         return new VideoResp(
                 IdObfuscateUtils.obfuscateVideoId(video.getId()),
