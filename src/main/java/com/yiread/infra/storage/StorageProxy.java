@@ -29,14 +29,14 @@ import java.time.Duration;
 @Component
 @Slf4j
 public class StorageProxy {
-    private static final String BUCKET = "yiread";
-
     private final String storageCdnPrefix;
+    private final String storageBucket;
     private final S3Presigner s3Presigner;
     private final S3Client s3Client;
 
-    public StorageProxy(@Value("${storage.cdn.prefix}") String storageCdnPrefix, S3Presigner s3Presigner, S3Client s3Client) {
+    public StorageProxy(@Value("${storage.cdn.prefix}") String storageCdnPrefix,@Value("${storage.bucket}") String storageBucket, S3Presigner s3Presigner, S3Client s3Client) {
         this.storageCdnPrefix = storageCdnPrefix;
+        this.storageBucket = storageBucket;
         this.s3Presigner = s3Presigner;
         this.s3Client = s3Client;
     }
@@ -51,7 +51,7 @@ public class StorageProxy {
         try {
             return this.s3Presigner.presignPutObject(PutObjectPresignRequest.builder()
                             .putObjectRequest(PutObjectRequest.builder()
-                                    .bucket(BUCKET)
+                                    .bucket(this.storageBucket)
                                     .key(storagePath)
                                     .build())
                             .signatureDuration(Duration.ofMinutes(3))
@@ -75,7 +75,7 @@ public class StorageProxy {
     public String uploadFile(String storagePath, byte[] bytes, String contentType) {
         try {
             PutObjectRequest request = PutObjectRequest.builder()
-                    .bucket(BUCKET)
+                    .bucket(this.storageBucket)
                     .key(storagePath)
                     .acl(ObjectCannedACL.PUBLIC_READ)
                     .contentType(contentType)
@@ -100,7 +100,7 @@ public class StorageProxy {
     public String uploadFile(String storagePath, File file, String contentType) {
         try {
             PutObjectRequest request = PutObjectRequest.builder()
-                    .bucket(BUCKET)
+                    .bucket(this.storageBucket)
                     .key(storagePath)
                     .acl(ObjectCannedACL.PUBLIC_READ)
                     .contentType(contentType)
@@ -192,7 +192,7 @@ public class StorageProxy {
     public void setFileToPublicRead(String storagePath) {
         try {
             this.s3Client.putObjectAcl(PutObjectAclRequest.builder()
-                    .bucket(BUCKET)
+                    .bucket(this.storageBucket)
                     .key(storagePath)
                     .acl(ObjectCannedACL.PUBLIC_READ)
                     .build());

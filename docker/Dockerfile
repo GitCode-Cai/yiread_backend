@@ -6,7 +6,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 RUN adduser app && \
-    mkdir -p /var/lib/nginx /var/cache/nginx /run/nginx /home/app/logs && \
+    mkdir -p /var/lib/nginx /var/cache/nginx /run/nginx /home/app/logs /home/app/gclogs && \
     chown -R app:app /var/lib/nginx /var/cache/nginx /run/nginx /home/app/logs
 
 WORKDIR /home/app

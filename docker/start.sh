@@ -1,8 +1,8 @@
 #!/bin/bash
 
-LOG_DIR="$(cd "$(dirname "$0")" && pwd)/logs"
+LOG_DIR="$(cd "$(dirname "$0")" && pwd)/gclogs"
 TS="$(date +%Y%m%d-%H%M%S)"
-GC_LOG="$LOG_DIR/gc/gc.log.${TS}"
+GC_LOG="$LOG_DIR/gc.log.${TS}"
 JAVA_OPTS=(
   # ========== 基础配置 ==========
   "-server"
