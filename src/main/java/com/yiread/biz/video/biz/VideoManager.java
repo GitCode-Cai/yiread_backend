@@ -91,10 +91,9 @@ public class VideoManager {
                 videoStartMessage.setText("视频已生成");
                 videoStartMessage.getAttachment().setVideoStatus(video.getStatus());
                 videoStartMessage.getAttachment().setVideoProgress(video.getProgress());
-                videoStartMessage.getAttachment().setVideoUrl(video.getUrl());
                 this.messageManager.updateMessage(videoStartMessage);
 
-                this.messageManager.appendAssisantMessage(cId, "视频已生成", null, videoStartMessage.getAttachment());
+                this.messageManager.appendAssisantMessage(cId, "", null, videoStartMessage.getAttachment());
             }
         });
         this.processes.put(videoId, process);
