@@ -27,7 +27,7 @@ public class VideoGenClient {
 
     public void start(long videoId, String text) {
         log.info("start video. videoId: {}, text: {}", videoId, text);
-        this.restTemplate.postForObject(this.videoGenStartUrl, JSON.toJSONString(Map.of(
+        this.restTemplate.postForObject(this.videoGenStartUrl, JSON.toJSONBytes(Map.of(
                 "videoId", videoId,
                 "text", text
         )), byte[].class);

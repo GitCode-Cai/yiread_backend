@@ -67,6 +67,19 @@ public class VideoManager {
 
                     prevProgress[0] = output.progress();
                 }
+            } else if (output.error()) {
+                video.setStatus(VideoStatus.CANCELED);
+                this.videoDAO.save(video);
+
+                video.setStatus(VideoStatus.CANCELED);
+                video.setProgress(output.progress());
+                this.videoDAO.save(video);
+
+                videoStartMessage.setText("视频生成失败");
+                videoStartMessage.getAttachment().setVideoStatus(video.getStatus());
+                videoStartMessage.getAttachment().setVideoProgress(video.getProgress());
+                videoStartMessage.getAttachment().setVideoUrl(video.getUrl());
+                this.messageManager.updateMessage(videoStartMessage);
             } else {
                 String videoUrl = this.storageProxy.uploadFile(storagePath, output.videoBytes(), "video/mp4");
 

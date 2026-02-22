@@ -1,7 +1,6 @@
 package com.yiread.biz.video.infra;
 
 import com.yiread.infra.videogen.VideoGenClient;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 
@@ -23,7 +22,13 @@ public class VideoGeneratorProcess {
     }
 
     public void start(String text, Consumer<VideoGeneratorOutput> processor) {
-        this.videoGenClient.start(videoId, text);
+        try {
+            this.videoGenClient.start(videoId, text);
+        } catch (Exception ex) {
+            log.error("start video failed. videoId: {}", videoId, ex);
+            processor.accept(new VideoGeneratorOutput(false, true, "", null));
+            return;
+        }
 
         Map<String, String> mdcContext = MDC.getCopyOfContextMap();
         this.timer.schedule(new TimerTask() {
@@ -33,10 +38,10 @@ public class VideoGeneratorProcess {
 
                 VideoGenClient.VideoGenProgress status = videoGenClient.status(videoId);
                 if (status.done()) {
-                    processor.accept(new VideoGeneratorOutput(true, status.progress(), videoGenClient.download(videoId)));
+                    processor.accept(new VideoGeneratorOutput(true, false, status.progress(), videoGenClient.download(videoId)));
                     timer.cancel();
                 } else {
-                    processor.accept(new VideoGeneratorOutput(false, status.progress(), null));
+                    processor.accept(new VideoGeneratorOutput(false, false, status.progress(), null));
                 }
 
                 MDC.clear();
@@ -51,6 +56,7 @@ public class VideoGeneratorProcess {
 
     public record VideoGeneratorOutput(
             boolean done,
+            boolean error,
             String progress,
             byte[] videoBytes) {
     }
