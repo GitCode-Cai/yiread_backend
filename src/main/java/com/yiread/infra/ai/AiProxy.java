@@ -50,8 +50,6 @@ public class AiProxy {
     }
 
     public Flux<AiOutput> callAiStream(LlmType llmType, List<Message> messages) {
-        //log.info("AI Q: {}", messages.stream().map(m -> m.getMessageType() + ": " + m.getText()).toList());
-
         String requestBody = this.buildRequestBody(llmType, messages);
         if (requestBody == null) {
             return Flux.error(new IllegalStateException("build request body failed"));
