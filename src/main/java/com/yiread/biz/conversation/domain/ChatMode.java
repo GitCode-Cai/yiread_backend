@@ -22,16 +22,6 @@ public enum ChatMode {
         };
     }
 
-    public static boolean isValidOrBlank(String value) {
-        if (StringUtils.isBlank(value)) {
-            return true;
-        }
-        String normalized = value.trim().toLowerCase(Locale.ROOT);
-        return "fast".equals(normalized)
-                || "think".equals(normalized)
-                || "pro".equals(normalized);
-    }
-
     public LlmType toLlmType() {
         return switch (this) {
             case FAST -> LlmType.GEMINI_25_FLASH;
