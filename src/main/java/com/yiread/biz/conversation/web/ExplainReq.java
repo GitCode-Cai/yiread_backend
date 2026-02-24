@@ -1,12 +1,11 @@
 package com.yiread.biz.conversation.web;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
-import org.apache.commons.lang3.StringUtils;
+
 import java.util.List;
 
 @Data
@@ -24,9 +23,6 @@ public class ExplainReq {
     @Schema(description = "图片URL列表（可选）")
     private List<String> images;
 
-    @AssertTrue(message = "text or image is required")
-    public boolean validateTextOrImage() {
-        return StringUtils.isNotEmpty(text) 
-            || (images != null && !images.isEmpty());
-    }
+    @Schema(description = "聊天模式：fast-快速，think-深度思考，pro-高质量", allowableValues = {"fast", "think", "pro"})
+    private String chatMode;
 }

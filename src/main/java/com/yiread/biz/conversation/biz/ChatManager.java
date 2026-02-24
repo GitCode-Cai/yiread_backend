@@ -8,7 +8,6 @@ import com.yiread.biz.conversation.web.VideoResp;
 import com.yiread.biz.document.biz.DocumentManager;
 import com.yiread.biz.document.domain.Chunk;
 import com.yiread.biz.document.domain.GlobalDocumentDO;
-import com.yiread.biz.document.domain.UserDocumentDO;
 import com.yiread.biz.user.biz.UserManager;
 import com.yiread.biz.video.biz.VideoManager;
 import com.yiread.biz.video.domain.VideoDO;
@@ -97,13 +96,14 @@ public class ChatManager {
     /**
      * 解释
      */
-    public Flux<ChatResp> explain(String userId, long cId, String userQuote, List<String> images, ExplainMode mode) {
+    public Flux<ChatResp> explain(String userId, long cId, String userQuote, List<String> images, ExplainMode mode, ChatMode chatMode) {
         PromptType promptType = switch (mode) {
             case STANDARD -> PromptType.EXPLAIN_STANDARD;
             case BEGINNER -> PromptType.EXPLAIN_BEGINNER;
             case EXPERT -> PromptType.EXPLAIN_EXPERT;
         };
-        return this.callAiWithRAG(LlmType.GEMINI_25_PRO, promptType, userId, cId,
+        LlmType llmType = chatMode.toLlmType();
+        return this.callAiWithRAG(llmType, promptType, userId, cId,
                 UserMessage.builder()
                         .text(StringUtils.defaultIfEmpty(userQuote, "请解释这张图"))
                         .media(this.buildMediaList(images))
@@ -114,8 +114,9 @@ public class ChatManager {
     /**
      * 引用或直接对话
      */
-    public Flux<ChatResp> chat(String userId, long cId, String userInput, List<String> userQuoteList, List<String> images) {
-        return this.callAiWithRAG(LlmType.GEMINI_25_PRO, PromptType.CHAT, userId, cId,
+    public Flux<ChatResp> chat(String userId, long cId, String userInput, List<String> userQuoteList, List<String> images, ChatMode chatMode) {
+        LlmType llmType = chatMode.toLlmType();
+        return this.callAiWithRAG(llmType, PromptType.CHAT, userId, cId,
                 UserMessage.builder()
                         .text(userInput)
                         .media(this.buildMediaList(images))

@@ -143,7 +143,7 @@ public class AiProxy {
      * @return 请求体
      */
     private String buildRequestBody(LlmType llmType, List<Message> messages) {
-        String model = this.mapModel(llmType);
+        String model = llmType.getModelName();
         List<Map<String, Object>> payloadMessages = messages.stream()
                 .map(m -> Map.of(
                         "role", m.getMessageType().name().toLowerCase(),
@@ -234,11 +234,4 @@ public class AiProxy {
         return chunkBuilder.toString();
     }
 
-    private String mapModel(LlmType llmType) {
-        return switch (llmType) {
-            case GEMINI_25_PRO -> "google/gemini-2.5-pro";
-            case GEMINI_25_FLASH -> "google/gemini-2.5-flash";
-            case CLAUDE_35_SONNET -> "anthropic/claude-3.5-sonnet";
-        };
-    }
 }

@@ -180,6 +180,7 @@ public class ConversationController {
     public SseEmitter explain(@Valid @RequestBody ExplainReq req) {
         String userId = RequestInfo.getUserIdOrThrow();
         long cId = IdObfuscateUtils.parseCid(req.getCid());
+        ChatMode chatMode = ChatMode.fromNullable(req.getChatMode());
         ExplainMode mode = switch (req.getMode()) {
             case 0 -> ExplainMode.STANDARD;
             case 1 -> ExplainMode.BEGINNER;
@@ -187,7 +188,7 @@ public class ConversationController {
             default -> throw new IllegalArgumentException("Invalid mode");
         };
 
-        Flux<ChatResp> respFlux = this.chatManager.explain(userId, cId, req.getText(), req.getImages(), mode);
+        Flux<ChatResp> respFlux = this.chatManager.explain(userId, cId, req.getText(), req.getImages(), mode, chatMode);
         return this.buildSseResponse(respFlux);
     }
 
@@ -201,8 +202,9 @@ public class ConversationController {
     public SseEmitter chat(@Valid @RequestBody ChatReq req) {
         String userId = RequestInfo.getUserIdOrThrow();
         long cId = IdObfuscateUtils.parseCid(req.getCid());
+        ChatMode chatMode = ChatMode.fromNullable(req.getChatMode());
 
-        Flux<ChatResp> respFlux = this.chatManager.chat(userId, cId, req.getQuestion(), req.getQuoteTexts(), req.getImages());
+        Flux<ChatResp> respFlux = this.chatManager.chat(userId, cId, req.getQuestion(), req.getQuoteTexts(), req.getImages(), chatMode);
         return this.buildSseResponse(respFlux);
     }
 

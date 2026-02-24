@@ -19,4 +19,7 @@ public class ChatReq {
     private List<String> quoteTexts;
     @Schema(description = "图片URL列表（可选）")
     private List<String> images;
+
+    @Schema(description = "聊天模式：fast-快速，think-深度思考，pro-高质量", allowableValues = {"fast", "think", "pro"})
+    private String chatMode;
 }

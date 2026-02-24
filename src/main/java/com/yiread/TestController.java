@@ -1,6 +1,7 @@
 package com.yiread;
 
 import com.yiread.biz.conversation.biz.ChatManager;
+import com.yiread.biz.conversation.domain.ChatMode;
 import com.yiread.biz.conversation.domain.ExplainMode;
 import com.yiread.biz.document.biz.DocumentManager;
 import com.yiread.biz.document.dao.GlobalDocumentDAO;
@@ -36,7 +37,7 @@ public class TestController {
     public String explain() {
         this.chatManager.explain("484f25ad-2dc7-45e4-809b-23b20a471e82", 1448,
                 "The remainder of the paper will introduce necessary background, give aconceptual overview of the key results, and oﬀer a comparison to related prior work. Concretely,Section 2 provides an overview of the necessary background and results from quantum complexitytheory used in this work. Section 3 describes our ﬁrst main series of results: exact and approximate",
-                null, ExplainMode.STANDARD);
+                null, ExplainMode.STANDARD, ChatMode.FAST);
         return "ok";
     }
 
