@@ -26,6 +26,10 @@ public class NoteManager {
     @Resource
     private StorageProxy storageProxy;
 
+    private String normalizeContent(String content) {
+        return content == null ? "" : content;
+    }
+
     private NoteDO getNoteOrThrow(String userId, long noteId) {
         NoteDO note = this.noteDAO.findById(noteId).orElseThrow(() -> new YiReadException(ErrCodes.NOTE_NOT_EXIST, noteId));
 
@@ -66,7 +70,7 @@ public class NoteManager {
         note.setStatus(CommonStatus.NORMAL);
         note.setAnchorId(anchorId);
         note.setAnchor(anchor);
-        note.setContent(content);
+        note.setContent(this.normalizeContent(content));
         note.setColor(color);
         this.noteDAO.save(note);
 
@@ -78,9 +82,7 @@ public class NoteManager {
      */
     public void updateNote(String userId, long noteId, String content, JSONObject anchor, String color) {
         NoteDO note = this.getNoteOrThrow(userId, noteId);
-        if (content != null) {
-            note.setContent(content);
-        }
+        note.setContent(this.normalizeContent(content));
         if (anchor != null) {
             note.setAnchor(anchor);
         }

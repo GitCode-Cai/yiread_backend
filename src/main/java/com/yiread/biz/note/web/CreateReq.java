@@ -18,7 +18,6 @@ public class CreateReq {
     @NotEmpty
     @Schema(description = "锚点信息JSON")
     private JSONObject anchor;
-    @NotEmpty
     @Schema(description = "笔记内容")
     private String content;
     @Schema(description = "颜色标识")
