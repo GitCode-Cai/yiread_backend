@@ -1,0 +1,103 @@
+package com.yiread.biz.friend.web;
+
+import com.yiread.base.err.ErrCodes;
+import com.yiread.base.err.YiReadException;
+import com.yiread.base.result.IdObfuscateUtils;
+import com.yiread.base.result.Result;
+import com.yiread.base.web.RequestInfo;
+import com.yiread.biz.friend.biz.FriendManager;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(value = "/friend", consumes = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "friend", description = "好友关系接口")
+public class FriendController {
+    @Resource
+    private FriendManager friendManager;
+
+    @PostMapping("/invite_link")
+    @Operation(summary = "生成邀请链接", description = "生成好友邀请链接与签名token")
+    public Result<InviteLinkResp> inviteLink() {
+        String userId = RequestInfo.getUserIdOrThrow();
+        FriendManager.InviteLinkResult result = this.friendManager.createInviteLink(userId);
+        return Result.success(new InviteLinkResp(
+                result.inviteLink(),
+                result.inviteToken(),
+                result.expireAt().toEpochMilli()
+        ));
+    }
+
+    @PostMapping("/invite_preview")
+    @Operation(summary = "邀请预览", description = "根据邀请token预览邀请人信息，并返回当前用户是否可发申请")
+    public Result<InvitePreviewResp> invitePreview(@Valid @RequestBody InvitePreviewReq req) {
+        String userIdOrNull = RequestInfo.getUserIdOrNull();
+        FriendManager.InvitePreviewResult result = this.friendManager.previewInvite(req.getInviteToken(), userIdOrNull);
+        return Result.success(new InvitePreviewResp(
+                result.inviterNick(),
+                result.inviterAvatar(),
+                result.canApply(),
+                result.reason()
+        ));
+    }
+
+    @PostMapping("/apply")
+    @Operation(summary = "发送好友申请", description = "用户手动点击发送申请时调用，接口幂等")
+    public Result<ApplyResp> apply(@Valid @RequestBody ApplyReq req) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        FriendManager.ApplyResult result = this.friendManager.apply(userId, req.getInviteToken(), req.getRemark());
+        return Result.success(new ApplyResp(result.state().name()));
+    }
+
+    @PostMapping("/apply_inbox")
+    @Operation(summary = "申请收件箱", description = "查询收到的待处理好友申请")
+    public Result<ApplyInboxResp> applyInbox() {
+        String userId = RequestInfo.getUserIdOrThrow();
+        return Result.success(new ApplyInboxResp(this.friendManager.listApplyInbox(userId).stream()
+                .map(a -> new ApplyInboxResp.Item(
+                        IdObfuscateUtils.obfuscateFriendApplyId(a.applyId()),
+                        a.fromUserId(),
+                        a.fromUserNick(),
+                        a.fromUserAvatar(),
+                        a.remark(),
+                        a.timeCreated() == null ? 0 : a.timeCreated().toEpochMilli()))
+                .toList()));
+    }
+
+    @PostMapping("/apply_decide")
+    @Operation(summary = "处理好友申请", description = "同意或拒绝收到的好友申请")
+    public Result<ApplyDecideResp> applyDecide(@Valid @RequestBody ApplyDecideReq req) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        long applyId = IdObfuscateUtils.parseFriendApplyId(req.getApplyId());
+
+        FriendManager.DecideAction action;
+        try {
+            action = FriendManager.DecideAction.valueOf(req.getAction().trim().toUpperCase());
+        } catch (Exception ex) {
+            throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "invalid action: " + req.getAction());
+        }
+
+        FriendManager.ApplyDecideResult result = this.friendManager.decideApply(userId, applyId, action);
+        return Result.success(new ApplyDecideResp(result.state().name()));
+    }
+
+    @PostMapping("/list")
+    @Operation(summary = "好友列表", description = "查询当前用户好友列表")
+    public Result<FriendListResp> list() {
+        String userId = RequestInfo.getUserIdOrThrow();
+        return Result.success(new FriendListResp(this.friendManager.listFriends(userId).stream()
+                .map(r -> new FriendListResp.Item(
+                        r.friendUserId(),
+                        r.nick(),
+                        r.avatar(),
+                        r.timeCreated() == null ? 0 : r.timeCreated().toEpochMilli()))
+                .toList()));
+    }
+}

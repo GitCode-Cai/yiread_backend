@@ -11,6 +11,7 @@ public class IdObfuscateUtils {
     private static final Hashids NOTE_ID_HASHER = new Hashids("noteId", ID_LENGTH);
     private static final Hashids MESSAGE_ID_HASHER = new Hashids("messageId", ID_LENGTH);
     private static final Hashids VIDEO_ID_HASHER = new Hashids("videoId", ID_LENGTH);
+    private static final Hashids FRIEND_APPLY_ID_HASHER = new Hashids("friendApplyId", ID_LENGTH);
 
     public static long parseCid(String cIdStr) {
         try {
@@ -70,6 +71,18 @@ public class IdObfuscateUtils {
 
     public static String obfuscateVideoId(long videoId) {
         return obfuscate(videoId, VIDEO_ID_HASHER);
+    }
+
+    public static long parseFriendApplyId(String friendApplyIdStr) {
+        try {
+            return parse(friendApplyIdStr, FRIEND_APPLY_ID_HASHER);
+        } catch (Exception ex) {
+            throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "invalid friendApplyId: " + friendApplyIdStr);
+        }
+    }
+
+    public static String obfuscateFriendApplyId(long friendApplyId) {
+        return obfuscate(friendApplyId, FRIEND_APPLY_ID_HASHER);
     }
 
     private static long parse(String idStr, Hashids hasher) {
