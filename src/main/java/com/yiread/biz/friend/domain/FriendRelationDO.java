@@ -28,6 +28,10 @@ public class FriendRelationDO {
     @Generated(event = EventType.INSERT)
     private Instant timeCreated;
 
+    @Column(name = "time_modified", insertable = false, updatable = false)
+    @Generated(event = {EventType.INSERT, EventType.UPDATE})
+    private Instant timeModified;
+
     @Column(name = "user_a_id", nullable = false)
     private String userAId;
 
