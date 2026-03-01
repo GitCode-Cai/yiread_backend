@@ -12,6 +12,7 @@ import com.yiread.biz.user.domain.UserDO;
 import com.yiread.biz.user.domain.UserStatusType;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.net.URLEncoder;
@@ -101,7 +102,6 @@ public class FriendManager {
             return new ApplyResult(ApplyState.ALREADY_FRIEND);
         }
         // 已经发送过申请
-        // todo 先查再插可能会存在并发问题
         Optional<FriendApplyDO> existing = this.friendApplyDAO.findByFromUserIdAndToUserId(fromUserId, toUserId);
         if (existing.isPresent()) {
             FriendApplyDO apply = existing.get();
@@ -123,7 +123,11 @@ public class FriendManager {
         apply.setToUserId(toUserId);
         apply.setStatus(FriendApplyStatus.PENDING);
         apply.setRemark(normalizeRemark(remark));
-        this.friendApplyDAO.save(apply);
+        // 防并发
+        try {
+            this.friendApplyDAO.saveAndFlush(apply);
+        } catch (DataIntegrityViolationException ignored) {
+        }
         return new ApplyResult(ApplyState.CREATED);
     }
 
@@ -189,13 +193,16 @@ public class FriendManager {
         }
 
         // 创建双方好友关系
-        // todo 先查再插可能会存在并发问题
         UserPair pair = normalizePair(apply.getFromUserId(), apply.getToUserId());
         if (!this.friendRelationDAO.existsByUserAIdAndUserBId(pair.userAId(), pair.userBId())) {
             FriendRelationDO relation = new FriendRelationDO();
             relation.setUserAId(pair.userAId());
             relation.setUserBId(pair.userBId());
-            this.friendRelationDAO.save(relation);
+            // 防并发
+            try {
+                this.friendRelationDAO.saveAndFlush(relation);
+            } catch (DataIntegrityViolationException ignored) {
+            }
         }
         // 修改申请状态为接受
         apply.setStatus(FriendApplyStatus.ACCEPTED);

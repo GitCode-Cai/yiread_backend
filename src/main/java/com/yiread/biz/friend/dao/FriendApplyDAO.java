@@ -15,4 +15,6 @@ public interface FriendApplyDAO extends Repository<FriendApplyDO, Long> {
     List<FriendApplyDO> findAllByToUserIdAndStatusOrderByIdDesc(String toUserId, FriendApplyStatus status);
 
     void save(FriendApplyDO friendApplyDO);
+
+    void saveAndFlush(FriendApplyDO friendApplyDO);
 }

@@ -11,4 +11,6 @@ public interface FriendRelationDAO extends Repository<FriendRelationDO, Long> {
     List<FriendRelationDO> findAllByUserAIdOrUserBIdOrderByIdDesc(String userAId, String userBId);
 
     void save(FriendRelationDO friendRelationDO);
+
+    void saveAndFlush(FriendRelationDO friendRelationDO);
 }
