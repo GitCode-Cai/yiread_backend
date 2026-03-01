@@ -6,6 +6,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Data
 @Entity
@@ -45,5 +46,5 @@ public class FriendApplyDO {
     private String remark;
 
     @Column(name = "time_decided")
-    private Instant timeDecided;
+    private LocalDateTime timeDecided;
 }

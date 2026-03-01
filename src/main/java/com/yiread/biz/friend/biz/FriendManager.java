@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -198,7 +199,7 @@ public class FriendManager {
         }
         // 修改申请状态为接受
         apply.setStatus(FriendApplyStatus.ACCEPTED);
-        apply.setTimeDecided(Instant.now());
+        apply.setTimeDecided(LocalDateTime.now());
         this.friendApplyDAO.save(apply);
         return new ApplyDecideResult(ApplyDecideState.ACCEPTED);
     }
@@ -212,7 +213,7 @@ public class FriendManager {
         }
 
         apply.setStatus(FriendApplyStatus.REJECTED);
-        apply.setTimeDecided(Instant.now());
+        apply.setTimeDecided(LocalDateTime.now());
         this.friendApplyDAO.save(apply);
         return new ApplyDecideResult(ApplyDecideState.REJECTED);
     }
