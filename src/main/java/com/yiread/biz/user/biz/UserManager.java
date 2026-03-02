@@ -3,38 +3,37 @@ package com.yiread.biz.user.biz;
 import com.yiread.base.err.ErrCodes;
 import com.yiread.base.err.YiReadException;
 import com.yiread.biz.user.dao.UserAuthDAO;
-import com.yiread.biz.user.domain.*;
 import com.yiread.biz.user.dao.UserDAO;
 import com.yiread.biz.user.dao.UserTokenQuotaDAO;
+import com.yiread.biz.user.domain.*;
 import com.yiread.infra.wechat.WxProxy;
-import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDate;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.util.HashMap;
-import java.util.Map;
 
 @Slf4j
 @Component
 public class UserManager {
-    private static final Map<String /* token */, String /* userId */> wxLoginStatusMap = new HashMap<>();
+    //    private static final Map<String /* token */, String /* userId */> wxLoginStatusMap = new HashMap<>();
     private static final int DEFAULT_USER_TOKEN_QUOTA = 1000000;
 
     private final UserDAO userDAO;
     private final UserTokenQuotaDAO userTokenQuotaDAO;
     private final UserAuthDAO userAuthDAO;
+    private final StringRedisTemplate redisTemplate;
     private final WxProxy wxProxy;
     private final ZoneId appTimeZone;
 
-    public UserManager(UserDAO userDAO, UserTokenQuotaDAO userTokenQuotaDAO, UserAuthDAO userAuthDAO, WxProxy wxProxy, @Value("${app.timezone}") ZoneId appTimeZone) {
+    public UserManager(UserDAO userDAO, UserTokenQuotaDAO userTokenQuotaDAO, UserAuthDAO userAuthDAO, StringRedisTemplate redisTemplate, WxProxy wxProxy, @Value("${app.timezone}") ZoneId appTimeZone) {
         this.userDAO = userDAO;
         this.userTokenQuotaDAO = userTokenQuotaDAO;
         this.userAuthDAO = userAuthDAO;
+        this.redisTemplate = redisTemplate;
         this.wxProxy = wxProxy;
         this.appTimeZone = appTimeZone;
     }
@@ -44,7 +43,7 @@ public class UserManager {
     }
 
     public String queryWxLoginState(String statusToken) {
-        return wxLoginStatusMap.get(statusToken);
+        return this.redisTemplate.opsForValue().get(statusToken);
     }
 
     public void handleWxLoginCallback(String code, String state) {
@@ -84,7 +83,7 @@ public class UserManager {
         }
 
         // sign in
-        wxLoginStatusMap.put(state, userAuth.getUserId());
+        this.redisTemplate.opsForValue().set(state, userAuth.getUserId(), 30, java.util.concurrent.TimeUnit.MINUTES);
     }
 
     public String getUserIdByInviteCode(String inviteCode) {
@@ -117,20 +116,6 @@ public class UserManager {
                 .orElseThrow(() -> new YiReadException(ErrCodes.USER_TOKEN_QUOTA_NOT_FOUND, userId, Instant.now()));
     }
 
-    public record UserInfo(
-            String nick,
-            String avatar,
-            UserCurrentTokenQuota quota
-    ) {
-    }
-
-    public record UserCurrentTokenQuota(
-            String userId,
-            int tokenQuota,
-            int tokenUsed,
-            int tokenRemaining) {
-    }
-
     public void checkUserTokenQuota(String userId) {
         UserCurrentTokenQuota quota = this.getUserCurrentTokenQuota(userId);
 
@@ -146,5 +131,19 @@ public class UserManager {
 
         quotaDO.setTokenUsed(quotaDO.getTokenUsed() + tokenCount);
         this.userTokenQuotaDAO.saveAndFlush(quotaDO);
+    }
+
+    public record UserInfo(
+            String nick,
+            String avatar,
+            UserCurrentTokenQuota quota
+    ) {
+    }
+
+    public record UserCurrentTokenQuota(
+            String userId,
+            int tokenQuota,
+            int tokenUsed,
+            int tokenRemaining) {
     }
 }

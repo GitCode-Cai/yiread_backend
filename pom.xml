@@ -44,11 +44,10 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-quartz</artifactId>
         </dependency>
-        <!--        <dependency>-->
-        <!--            <groupId>org.springframework.ai</groupId>-->
-        <!--            <artifactId>spring-ai-openai-spring-boot-starter</artifactId>-->
-        <!--            <version>1.0.0-M6</version>-->
-        <!--        </dependency>-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-vector-store-qdrant</artifactId>
@@ -156,50 +155,12 @@
             <version>3.0.4</version>
         </dependency>
 
-        <!--        <dependency>-->
-        <!--            <groupId>org.clulab</groupId>-->
-        <!--            <artifactId>pdf2txt-scienceparse_2.12</artifactId>-->
-        <!--            <version>1.1.3</version>-->
-        <!--            <exclusions>-->
-        <!--                <exclusion>-->
-        <!--                    <groupId>log4j</groupId>-->
-        <!--                    <artifactId>log4j</artifactId>-->
-        <!--                </exclusion>-->
-        <!--                <exclusion>-->
-        <!--                    <groupId>commons-logging</groupId>-->
-        <!--                    <artifactId>commons-logging</artifactId>-->
-        <!--                </exclusion>-->
-        <!--                <exclusion>-->
-        <!--                    <groupId>ch.qos.logback</groupId>-->
-        <!--                    <artifactId>logback-classic</artifactId>-->
-        <!--                </exclusion>-->
-        <!--                <exclusion>-->
-        <!--                    <groupId>ch.qos.logback</groupId>-->
-        <!--                    <artifactId>logback-core</artifactId>-->
-        <!--                </exclusion>-->
-        <!--            </exclusions>-->
-        <!--        </dependency>-->
-
         <!-- id 混淆 -->
         <dependency>
             <groupId>org.hashids</groupId>
             <artifactId>hashids</artifactId>
             <version>1.0.3</version>
         </dependency>
-
-        <!-- Qdrant Vector Database -->
-        <!--        <dependency>-->
-        <!--            <groupId>io.qdrant</groupId>-->
-        <!--            <artifactId>client</artifactId>-->
-        <!--            <version>1.16.2</version>-->
-        <!--        </dependency>-->
-
-        <!-- Cohere Java SDK -->
-        <!--        <dependency>-->
-        <!--            <groupId>com.cohere</groupId>-->
-        <!--            <artifactId>cohere-java</artifactId>-->
-        <!--            <version>1.9.3</version>-->
-        <!--        </dependency>-->
     </dependencies>
 
     <dependencyManagement>
