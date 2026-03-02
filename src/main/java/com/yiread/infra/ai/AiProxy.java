@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
 
+import java.net.InetSocketAddress;
+import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,16 +24,29 @@ import java.util.stream.Stream;
 @Slf4j
 public class AiProxy {
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final HttpClient httpClient;
 
     private final String aiUrl;
     private final String aiKey;
     private final EmbeddingModel embeddingModel;
 
-    public AiProxy(@Value("${ai.url}") String aiUrl, @Value("${ai.key}") String aiKey, EmbeddingModel embeddingModel) {
+    public AiProxy(@Value("${ai.url}") String aiUrl,
+                   @Value("${ai.key}") String aiKey,
+                   @Value("${ai.proxy.enabled}") boolean aiProxyEnabled,
+                   @Value("${ai.proxy.host}") String aiProxyHost,
+                   @Value("${ai.proxy.port}") int aiProxyPort,
+                   EmbeddingModel embeddingModel) {
         this.aiUrl = aiUrl;
         this.aiKey = aiKey;
         this.embeddingModel = embeddingModel;
+
+        if (aiProxyEnabled) {
+            this.httpClient = HttpClient.newBuilder()
+                    .proxy(ProxySelector.of(new InetSocketAddress(aiProxyHost, aiProxyPort)))
+                    .build();
+        } else {
+            this.httpClient = HttpClient.newHttpClient();
+        }
     }
 
     public float[] embed(String text) {
@@ -93,8 +108,8 @@ public class AiProxy {
     /**
      * 处理HTTP响应, 将数据流转换为AiOutput
      *
-     * @param response HTTP响应
-     * @param sink     数据流接收器
+     * @param response       HTTP响应
+     * @param sink           数据流接收器
      * @param tokenUsedTotal 累计token使用数
      */
     private void handleHttpResponse(HttpResponse<java.util.stream.Stream<String>> response, FluxSink<AiOutput> sink, int[] tokenUsedTotal, AiOutputAccumulator accumulator) {
@@ -190,23 +205,6 @@ public class AiProxy {
         return parts;
     }
 
-    private static class AiOutputAccumulator {
-        private final StringBuilder textSb = new StringBuilder();
-        private final StringBuilder reasoningSb = new StringBuilder();
-        private final int[] tokenUsed = {0};
-
-        public AiOutputAccumulator append(AiOutput aiOutput) {
-            this.textSb.append(aiOutput.text());
-            this.reasoningSb.append(aiOutput.reasoning());
-            this.tokenUsed[0] += aiOutput.tokenCount();
-            return this;
-        }
-
-        public AiOutput export() {
-            return new AiOutput(this.textSb.toString(), this.tokenUsed[0], this.reasoningSb.toString());
-        }
-    }
-
     /**
      * 从reasoning_details中提取reasoning chunk
      */
@@ -230,6 +228,23 @@ public class AiProxy {
             chunkBuilder.append(item.text());
         }
         return chunkBuilder.toString();
+    }
+
+    private static class AiOutputAccumulator {
+        private final StringBuilder textSb = new StringBuilder();
+        private final StringBuilder reasoningSb = new StringBuilder();
+        private final int[] tokenUsed = {0};
+
+        public AiOutputAccumulator append(AiOutput aiOutput) {
+            this.textSb.append(aiOutput.text());
+            this.reasoningSb.append(aiOutput.reasoning());
+            this.tokenUsed[0] += aiOutput.tokenCount();
+            return this;
+        }
+
+        public AiOutput export() {
+            return new AiOutput(this.textSb.toString(), this.tokenUsed[0], this.reasoningSb.toString());
+        }
     }
 
 }
