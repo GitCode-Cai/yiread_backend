@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @RestController
 @RequestMapping(value = "/user", consumes = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "user", description = "用户与登录接口")
@@ -63,5 +66,39 @@ public class UserController {
                 userInfo.avatar(),
                 userInfo.quota().tokenRemaining(),
                 userInfo.quota().tokenUsed()));
+    }
+
+    @PostMapping("/presence/heartbeat")
+    @Operation(summary = "在线心跳", description = "上报在线心跳并累计学习总时长")
+    public Result<HeartbeatResp> heartbeat(@Valid @RequestBody HeartbeatReq req) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        UserManager.HeartbeatResult result = this.userManager.heartbeat(
+                userId,
+                req.getClientTs(),
+                req.getSessionId(),
+                req.getSeq(),
+                req.getActive() == null || req.getActive());
+        return Result.success(new HeartbeatResp(
+                result.serverTime().toEpochMilli(),
+                result.totalStudySeconds()));
+    }
+
+    @PostMapping("/leaderboard/study")
+    @Operation(summary = "好友学习时长排行榜", description = "查询当前用户与好友的学习时长排行，支持日榜/三日榜/周榜/月榜/总榜")
+    public Result<LeaderboardResp> studyLeaderboard(@Valid @RequestBody LeaderboardReq req) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        List<UserManager.LeaderboardItem> items = this.userManager.getStudyLeaderboard(userId, req.getPeriod());
+        List<LeaderboardResp.Item> respItems = new ArrayList<>(items.size());
+        for (int i = 0; i < items.size(); i++) {
+            UserManager.LeaderboardItem item = items.get(i);
+            respItems.add(new LeaderboardResp.Item(
+                    i + 1,
+                    item.nick(),
+                    item.avatar(),
+                    item.studySeconds(),
+                    item.online(),
+                    item.isSelf()));
+        }
+        return Result.success(new LeaderboardResp(respItems));
     }
 }
