@@ -69,7 +69,7 @@ public class UserController {
     }
 
     @PostMapping("/presence/heartbeat")
-    @Operation(summary = "在线心跳", description = "上报在线心跳并累计学习总时长")
+    @Operation(summary = "在线心跳", description = "上报在线心跳并刷新在线状态")
     public Result<HeartbeatResp> heartbeat(@Valid @RequestBody HeartbeatReq req) {
         String userId = RequestInfo.getUserIdOrThrow();
         UserManager.HeartbeatResult result = this.userManager.heartbeat(
@@ -79,8 +79,7 @@ public class UserController {
                 req.getSeq(),
                 req.getActive() == null || req.getActive());
         return Result.success(new HeartbeatResp(
-                result.serverTime().toEpochMilli(),
-                result.totalStudySeconds()));
+                result.serverTime().toEpochMilli()));
     }
 
     @PostMapping("/leaderboard/study")

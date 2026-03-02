@@ -187,9 +187,7 @@ public class UserManager {
         // 写 Redis 并刷新 TTL
         this.userPresenceCache.set(userId, new UserPresenceCache.PresenceData(clientTs, sessionId, seq));
 
-        // 查当前用户所有 daily 记录之和作为 totalStudySeconds
-        long totalSeconds = this.sumAllStudySeconds(List.of(userId)).getOrDefault(userId, 0L);
-        return new HeartbeatResult(Instant.now(), totalSeconds);
+        return new HeartbeatResult(Instant.now());
     }
 
     // ── 在线状态查询 ──────────────────────────────────────────────────────────
@@ -208,15 +206,11 @@ public class UserManager {
 
         // 批量查 Redis 在线状态
         Map<String, Boolean> onlineMap = this.userPresenceCache.getOnlineStatus(dedupedIds);
-        // 批量查总学习时长（daily 表全量 SUM）
-        Map<String, Long> totalMap = this.sumAllStudySeconds(dedupedIds);
 
         Map<String, PresenceSnapshot> result = new HashMap<>();
         for (String uid : dedupedIds) {
             boolean online = Boolean.TRUE.equals(onlineMap.get(uid));
-            long totalSeconds = totalMap.getOrDefault(uid, 0L);
-            // Redis 不存储离线时长，offlineSeconds 始终返回 0
-            result.put(uid, new PresenceSnapshot(online, 0L, totalSeconds));
+            result.put(uid, new PresenceSnapshot(online));
         }
         return result;
     }
@@ -319,21 +313,14 @@ public class UserManager {
     }
 
     public record HeartbeatResult(
-            Instant serverTime,
-            long totalStudySeconds
+            Instant serverTime
     ) {}
 
     public record PresenceSnapshot(
-            boolean online,
-            long offlineSeconds,
-            long totalStudySeconds
+            boolean online
     ) {
         public static PresenceSnapshot offlineDefault() {
-            return new PresenceSnapshot(false, 0, 0);
-        }
-
-        public static PresenceSnapshot offlineDefault(long totalStudySeconds) {
-            return new PresenceSnapshot(false, 0, totalStudySeconds);
+            return new PresenceSnapshot(false);
         }
     }
 

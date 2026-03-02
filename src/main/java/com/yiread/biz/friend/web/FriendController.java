@@ -95,7 +95,7 @@ public class FriendController {
     }
 
     @PostMapping("/list")
-    @Operation(summary = "好友列表", description = "查询当前用户好友列表，含在线状态和学习时长")
+    @Operation(summary = "好友列表", description = "查询当前用户好友列表和在线状态")
     public Result<FriendListResp> list() {
         String userId = RequestInfo.getUserIdOrThrow();
         List<FriendManager.FriendListItem> friends = this.friendManager.listFriends(userId);
@@ -109,10 +109,7 @@ public class FriendController {
                             r.friendUserId(),
                             r.nick(),
                             r.avatar(),
-                            snap.online(),
-                            snap.offlineSeconds(),
-                            snap.totalStudySeconds(),
-                            r.timeCreated() == null ? 0 : r.timeCreated().toEpochMilli());
+                            snap.online());
                 })
                 .toList()));
     }

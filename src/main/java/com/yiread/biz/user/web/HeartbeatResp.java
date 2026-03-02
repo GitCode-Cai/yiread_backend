@@ -11,7 +11,4 @@ public class HeartbeatResp {
 
     @Schema(description = "服务端时间戳（毫秒）")
     private long serverTs;
-
-    @Schema(description = "累计学习总秒数")
-    private long totalStudySeconds;
 }
