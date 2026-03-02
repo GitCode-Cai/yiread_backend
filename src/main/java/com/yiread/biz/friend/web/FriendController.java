@@ -6,6 +6,7 @@ import com.yiread.base.result.IdObfuscateUtils;
 import com.yiread.base.result.Result;
 import com.yiread.base.web.RequestInfo;
 import com.yiread.biz.friend.biz.FriendManager;
+import com.yiread.biz.user.biz.UserManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -16,12 +17,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
+
 @RestController
 @RequestMapping(value = "/friend", consumes = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "friend", description = "好友关系接口")
 public class FriendController {
     @Resource
     private FriendManager friendManager;
+    @Resource
+    private UserManager userManager;
 
     @PostMapping("/invite_link")
     @Operation(summary = "生成邀请链接", description = "生成好友邀请链接与签名token")
@@ -89,15 +95,25 @@ public class FriendController {
     }
 
     @PostMapping("/list")
-    @Operation(summary = "好友列表", description = "查询当前用户好友列表")
+    @Operation(summary = "好友列表", description = "查询当前用户好友列表，含在线状态和学习时长")
     public Result<FriendListResp> list() {
         String userId = RequestInfo.getUserIdOrThrow();
-        return Result.success(new FriendListResp(this.friendManager.listFriends(userId).stream()
-                .map(r -> new FriendListResp.Item(
-                        r.friendUserId(),
-                        r.nick(),
-                        r.avatar(),
-                        r.timeCreated() == null ? 0 : r.timeCreated().toEpochMilli()))
+        List<FriendManager.FriendListItem> friends = this.friendManager.listFriends(userId);
+        List<String> friendIds = friends.stream().map(FriendManager.FriendListItem::friendUserId).toList();
+        Map<String, UserManager.PresenceSnapshot> presenceMap = this.userManager.getPresenceSnapshots(friendIds);
+        return Result.success(new FriendListResp(friends.stream()
+                .map(r -> {
+                    UserManager.PresenceSnapshot snap = presenceMap.getOrDefault(
+                            r.friendUserId(), UserManager.PresenceSnapshot.offlineDefault());
+                    return new FriendListResp.Item(
+                            r.friendUserId(),
+                            r.nick(),
+                            r.avatar(),
+                            snap.online(),
+                            snap.offlineSeconds(),
+                            snap.totalStudySeconds(),
+                            r.timeCreated() == null ? 0 : r.timeCreated().toEpochMilli());
+                })
                 .toList()));
     }
 }

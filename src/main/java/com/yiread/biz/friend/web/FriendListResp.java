@@ -23,6 +23,12 @@ public class FriendListResp {
         private String nick;
         @Schema(description = "好友头像")
         private String avatar;
+        @Schema(description = "是否在线")
+        private boolean online;
+        @Schema(description = "离线秒数，在线时为0")
+        private long offlineSeconds;
+        @Schema(description = "累计学习总秒数")
+        private long studyTotalSeconds;
         @Schema(description = "成为好友时间（epoch毫秒）")
         private long timeCreated;
     }
