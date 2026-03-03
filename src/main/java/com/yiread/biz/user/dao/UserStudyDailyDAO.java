@@ -1,7 +1,6 @@
 package com.yiread.biz.user.dao;
 
 import com.yiread.biz.user.domain.UserStudyDailyDO;
-import com.yiread.biz.user.domain.UserStudyDailyId;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -10,7 +9,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-public interface UserStudyDailyDAO extends Repository<UserStudyDailyDO, UserStudyDailyId> {
+public interface UserStudyDailyDAO extends Repository<UserStudyDailyDO, Long> {
 
     Optional<UserStudyDailyDO> findByUserIdAndStudyDate(String userId, LocalDate studyDate);
 

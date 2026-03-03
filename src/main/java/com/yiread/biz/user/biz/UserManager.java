@@ -399,11 +399,11 @@ public class UserManager {
         }
 
         // 读数据库
-        List<UserStudyVisibilityDO> rows = this.userStudyVisibilityDAO.findAllByUserIdInAndPeriodIn(userIds, PERIODS);
+        List<UserStudyVisibilityDO> rows = this.userStudyVisibilityDAO.findAllByUserIdInAndStatScopeIn(userIds, PERIODS);
         // 用数据库覆盖默认集
         for (UserStudyVisibilityDO row : rows) {
             result.computeIfAbsent(row.getUserId(), k -> this.defaultVisibilityStateMap())
-                    .put(row.getPeriod(), new VisibilityState(row.isPublic()));
+                    .put(row.getStatScope(), new VisibilityState(row.isPublic()));
         }
         return result;
     }

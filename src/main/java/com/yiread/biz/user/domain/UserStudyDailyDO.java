@@ -11,14 +11,15 @@ import java.time.LocalDate;
 @Data
 @Entity
 @Table(name = "t_user_study_daily")
-@IdClass(UserStudyDailyId.class)
 public class UserStudyDailyDO {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
     @Column(nullable = false)
     private String userId;
 
-    @Id
     @Column(nullable = false)
     private LocalDate studyDate;
 

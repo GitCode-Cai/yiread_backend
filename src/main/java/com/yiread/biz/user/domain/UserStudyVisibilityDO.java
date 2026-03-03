@@ -1,10 +1,6 @@
 package com.yiread.biz.user.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.IdClass;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
@@ -14,16 +10,17 @@ import java.time.Instant;
 @Data
 @Entity
 @Table(name = "t_user_study_visibility")
-@IdClass(UserStudyVisibilityId.class)
 public class UserStudyVisibilityDO {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
     @Column(nullable = false)
     private String userId;
 
-    @Id
-    @Column(nullable = false)
-    private String period;
+    @Column(name = "stat_scope", nullable = false)
+    private String statScope;
 
     @Column(nullable = false)
     private boolean isPublic;
