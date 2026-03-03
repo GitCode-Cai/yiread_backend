@@ -227,6 +227,28 @@ public class UserManager {
         return result;
     }
 
+    // ── 排行榜可见性 ──────────────────────────────────────────────────────────
+
+    @Transactional
+    public void updateLeaderboardVisibility(String userId, VisibilityUpdate update) {
+        this.getActiveUserOrThrow(userId);
+        if (update.last24h() != null) {
+            this.saveVisibilityStateToDb(userId, PERIOD_LAST_24H, update.last24h());
+        }
+        if (update.last3d() != null) {
+            this.saveVisibilityStateToDb(userId, PERIOD_LAST_3D, update.last3d());
+        }
+        if (update.last7d() != null) {
+            this.saveVisibilityStateToDb(userId, PERIOD_LAST_7D, update.last7d());
+        }
+        if (update.last30d() != null) {
+            this.saveVisibilityStateToDb(userId, PERIOD_LAST_30D, update.last30d());
+        }
+        if (update.total() != null) {
+            this.saveVisibilityStateToDb(userId, PERIOD_TOTAL, update.total());
+        }
+    }
+
     // ── 学习时长排行榜 ────────────────────────────────────────────────────────
 
     /**
@@ -419,6 +441,22 @@ public class UserManager {
         return map;
     }
 
+    /**
+     * 写入或更新单条可见性记录。
+     */
+    private void saveVisibilityStateToDb(String userId, String statScope, boolean isPublic) {
+        UserStudyVisibilityDO row = this.userStudyVisibilityDAO
+                .findByUserIdAndStatScope(userId, statScope)
+                .orElseGet(() -> {
+                    UserStudyVisibilityDO newRow = new UserStudyVisibilityDO();
+                    newRow.setUserId(userId);
+                    newRow.setStatScope(statScope);
+                    return newRow;
+                });
+        row.setPublic(isPublic);
+        this.userStudyVisibilityDAO.saveAndFlush(row);
+    }
+
     private void getActiveUserOrThrow(String userId) {
         UserDO user = this.userDAO.findById(userId)
                 .orElseThrow(() -> new YiReadException(ErrCodes.USER_NOT_EXIST, userId));
@@ -505,6 +543,15 @@ public class UserManager {
         private static VisibilityState defaultVisible() {
             return new VisibilityState(true);
         }
+    }
+
+    public record VisibilityUpdate(
+            Boolean last24h,
+            Boolean last3d,
+            Boolean last7d,
+            Boolean last30d,
+            Boolean total
+    ) {
     }
 
     private record RankCandidate(

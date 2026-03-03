@@ -108,6 +108,15 @@ public class UserController {
                 result.updatedAt().toString()));
     }
 
+    @PostMapping("/leaderboard/study/visibility")
+    @Operation(summary = "修改排行榜可见性", description = "设置当前用户各周期学习时长的公开/隐藏状态，不传的字段保持不变")
+    public Result<Void> updateLeaderboardVisibility(@Valid @RequestBody UpdateVisibilityReq req) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        this.userManager.updateLeaderboardVisibility(userId, new UserManager.VisibilityUpdate(
+                req.getLast24h(), req.getLast3d(), req.getLast7d(), req.getLast30d(), req.getTotal()));
+        return Result.success(null);
+    }
+
     private List<LeaderboardResp.Item> toRespItems(List<UserManager.LeaderboardEntry> entries) {
         return entries.stream()
                 .map(e -> new LeaderboardResp.Item(
