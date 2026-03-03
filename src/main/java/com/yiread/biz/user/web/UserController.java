@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -83,21 +82,42 @@ public class UserController {
     }
 
     @PostMapping("/leaderboard/study")
-    @Operation(summary = "好友学习时长排行榜", description = "查询当前用户与好友的学习时长排行，支持日榜/三日榜/周榜/月榜/总榜")
+    @Operation(summary = "好友学习时长排行榜", description = "一次返回日榜/3日榜/7日榜/30日榜/总榜，以及当前用户统计和可查看权限")
     public Result<LeaderboardResp> studyLeaderboard(@Valid @RequestBody LeaderboardReq req) {
         String userId = RequestInfo.getUserIdOrThrow();
-        List<UserManager.LeaderboardItem> items = this.userManager.getStudyLeaderboard(userId, req.getPeriod());
-        List<LeaderboardResp.Item> respItems = new ArrayList<>(items.size());
-        for (int i = 0; i < items.size(); i++) {
-            UserManager.LeaderboardItem item = items.get(i);
-            respItems.add(new LeaderboardResp.Item(
-                    i + 1,
-                    item.nick(),
-                    item.avatar(),
-                    item.studySeconds(),
-                    item.online(),
-                    item.isSelf()));
-        }
-        return Result.success(new LeaderboardResp(respItems));
+        UserManager.StudyLeaderboardResult result = this.userManager.getStudyLeaderboard(
+                userId,
+                req.getPage());
+        return Result.success(new LeaderboardResp(
+                new LeaderboardResp.Stats(
+                        result.stats().last24hMinutes(),
+                        result.stats().last3dMinutes(),
+                        result.stats().last7dMinutes(),
+                        result.stats().last30dMinutes(),
+                        result.stats().totalMinutes()),
+                new LeaderboardResp.Rankings(
+                        this.toRespItems(result.rankings().last24h()),
+                        this.toRespItems(result.rankings().last3d()),
+                        this.toRespItems(result.rankings().last7d()),
+                        this.toRespItems(result.rankings().last30d()),
+                        this.toRespItems(result.rankings().total())),
+                new LeaderboardResp.Permissions(
+                        result.permissions().last24hCanView(),
+                        result.permissions().last3dCanView(),
+                        result.permissions().last7dCanView(),
+                        result.permissions().last30dCanView(),
+                        result.permissions().totalCanView()),
+                result.updatedAt().toString()));
     }
+
+    private List<LeaderboardResp.Item> toRespItems(List<UserManager.LeaderboardEntry> entries) {
+        return entries.stream()
+                .map(e -> new LeaderboardResp.Item(
+                        e.userAvatar(),
+                        e.name(),
+                        e.minutes(),
+                        e.rank()))
+                .toList();
+    }
+
 }

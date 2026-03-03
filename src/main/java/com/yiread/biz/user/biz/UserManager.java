@@ -7,6 +7,7 @@ import com.yiread.biz.friend.domain.FriendRelationDO;
 import com.yiread.biz.user.dao.UserAuthDAO;
 import com.yiread.biz.user.dao.UserDAO;
 import com.yiread.biz.user.dao.UserStudyDailyDAO;
+import com.yiread.biz.user.dao.UserStudyVisibilityDAO;
 import com.yiread.biz.user.dao.UserTokenQuotaDAO;
 import com.yiread.biz.user.domain.*;
 import com.yiread.infra.presence.UserPresenceCache;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -28,12 +30,21 @@ import java.util.stream.Collectors;
 public class UserManager {
     //    private static final Map<String /* token */, String /* userId */> wxLoginStatusMap = new HashMap<>();
     private static final int DEFAULT_USER_TOKEN_QUOTA = 1000000;
+    private static final int LEADERBOARD_PAGE_SIZE = 5;
+    private static final String PERIOD_LAST_24H = "last_24h";
+    private static final String PERIOD_LAST_3D = "last_3d";
+    private static final String PERIOD_LAST_7D = "last_7d";
+    private static final String PERIOD_LAST_30D = "last_30d";
+    private static final String PERIOD_TOTAL = "total";
+    private static final List<String> PERIODS = List.of(
+            PERIOD_LAST_24H, PERIOD_LAST_3D, PERIOD_LAST_7D, PERIOD_LAST_30D, PERIOD_TOTAL);
 
     private final UserDAO userDAO;
     private final UserTokenQuotaDAO userTokenQuotaDAO;
     private final UserAuthDAO userAuthDAO;
     private final StringRedisTemplate redisTemplate;
     private final UserStudyDailyDAO userStudyDailyDAO;
+    private final UserStudyVisibilityDAO userStudyVisibilityDAO;
     private final FriendRelationDAO friendRelationDAO;
     private final UserPresenceCache userPresenceCache;
     private final WxProxy wxProxy;
@@ -46,6 +57,7 @@ public class UserManager {
             UserAuthDAO userAuthDAO,
             StringRedisTemplate redisTemplate,
             UserStudyDailyDAO userStudyDailyDAO,
+            UserStudyVisibilityDAO userStudyVisibilityDAO,
             FriendRelationDAO friendRelationDAO,
             UserPresenceCache userPresenceCache,
             WxProxy wxProxy,
@@ -57,6 +69,7 @@ public class UserManager {
         this.userAuthDAO = userAuthDAO;
         this.redisTemplate = redisTemplate;
         this.userStudyDailyDAO = userStudyDailyDAO;
+        this.userStudyVisibilityDAO = userStudyVisibilityDAO;
         this.friendRelationDAO = friendRelationDAO;
         this.userPresenceCache = userPresenceCache;
         this.wxProxy = wxProxy;
@@ -217,50 +230,52 @@ public class UserManager {
 
     // ── 学习时长排行榜 ────────────────────────────────────────────────────────
 
-    public List<LeaderboardItem> getStudyLeaderboard(String userId, String period) {
-        // 获取好友 ID 列表（含自己）
-        List<FriendRelationDO> relations = this.friendRelationDAO
-                .findAllByUserAIdOrUserBIdOrderByIdDesc(userId, userId);
-        List<String> allIds = new ArrayList<>();
-        for (FriendRelationDO r : relations) {
-            allIds.add(r.getUserAId().equals(userId) ? r.getUserBId() : r.getUserAId());
-        }
-        allIds.add(userId);
+    /**
+     * 查询学习时长排行榜（一次返回日榜/3日榜/7日榜/30日榜/总榜）。
+     */
+    public StudyLeaderboardResult getStudyLeaderboard(
+            String userId,
+            Integer pageNo
+    ) {
+        this.getActiveUserOrThrow(userId);
+        int page = (pageNo == null || pageNo < 1) ? 1 : pageNo;
+        LocalDateTime now = LocalDateTime.now();
+        List<String> allIds = this.getFriendAndSelfIds(userId);
+        // 从数据库读取所有人的学习时长是否展示
+        Map<String, Map<String, VisibilityState>> visibilityStates = this.loadVisibilityStatesFromDb(allIds);
+        // 个人学习时长是否展示
+        LeaderboardPermissions permissions = this.buildPermissions(userId, visibilityStates);
 
-        // 按 period 查学习秒数
-        Map<String, Long> secondsMap;
-        if ("total".equals(period)) {
-            secondsMap = this.sumAllStudySeconds(allIds);
-        } else {
-            LocalDate startDate = switch (period) {
-                case "day"   -> LocalDate.now(this.appTimeZone);
-                case "day3"  -> LocalDate.now(this.appTimeZone).minusDays(2);
-                case "week"  -> LocalDate.now(this.appTimeZone).minusDays(6);
-                case "month" -> LocalDate.now(this.appTimeZone).minusDays(29);
-                default -> throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "invalid period: " + period);
-            };
-            secondsMap = new HashMap<>();
-            for (Object[] row : this.userStudyDailyDAO.sumStudySecondsSince(allIds, startDate)) {
-                secondsMap.put((String) row[0], ((Number) row[1]).longValue());
-            }
-        }
+        // 按窗口统计所有人的学习时长
+        Map<String, Map<String, Long>> secondsByPeriod = new HashMap<>();
+        LocalDate today = now.toLocalDate();
+        secondsByPeriod.put(PERIOD_LAST_24H, this.sumStudySecondsSince(allIds, today));
+        secondsByPeriod.put(PERIOD_LAST_3D, this.sumStudySecondsSince(allIds, today.minusDays(2)));
+        secondsByPeriod.put(PERIOD_LAST_7D, this.sumStudySecondsSince(allIds, today.minusDays(6)));
+        secondsByPeriod.put(PERIOD_LAST_30D, this.sumStudySecondsSince(allIds, today.minusDays(29)));
+        secondsByPeriod.put(PERIOD_TOTAL, this.sumAllStudySeconds(allIds));
 
-        // 批量查在线状态和用户信息
-        Map<String, PresenceSnapshot> presenceMap = this.getPresenceSnapshots(allIds);
+        // 自己的学习时长
+        LeaderboardStats stats = new LeaderboardStats(
+                this.toMinutes(secondsByPeriod.get(PERIOD_LAST_24H).getOrDefault(userId, 0L)),
+                this.toMinutes(secondsByPeriod.get(PERIOD_LAST_3D).getOrDefault(userId, 0L)),
+                this.toMinutes(secondsByPeriod.get(PERIOD_LAST_7D).getOrDefault(userId, 0L)),
+                this.toMinutes(secondsByPeriod.get(PERIOD_LAST_30D).getOrDefault(userId, 0L)),
+                this.toMinutes(secondsByPeriod.get(PERIOD_TOTAL).getOrDefault(userId, 0L))
+        );
+
+        // 构建时长排行榜
         Map<String, UserDO> userMap = this.userDAO.findAllByIdIn(allIds).stream()
                 .collect(Collectors.toMap(UserDO::getId, u -> u));
+        LeaderboardRankings rankings = new LeaderboardRankings(
+                this.buildRankingEntries(page, PERIOD_LAST_24H, permissions.last24hCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(page, PERIOD_LAST_3D, permissions.last3dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(page, PERIOD_LAST_7D, permissions.last7dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(page, PERIOD_LAST_30D, permissions.last30dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(page, PERIOD_TOTAL, permissions.totalCanView(), allIds, userMap, visibilityStates, secondsByPeriod)
+        );
 
-        return allIds.stream()
-                .map(uid -> {
-                    UserDO u = userMap.get(uid);
-                    if (u == null) return null;
-                    long seconds = secondsMap.getOrDefault(uid, 0L);
-                    boolean online = presenceMap.getOrDefault(uid, PresenceSnapshot.offlineDefault()).online();
-                    return new LeaderboardItem(uid, u.getNick(), u.getAvatar(), seconds, online, uid.equals(userId));
-                })
-                .filter(Objects::nonNull)
-                .sorted(Comparator.comparingLong(LeaderboardItem::studySeconds).reversed())
-                .collect(Collectors.toList());
+        return new StudyLeaderboardResult(stats, rankings, permissions, now);
     }
 
     // ── 私有方法 ──────────────────────────────────────────────────────────────
@@ -279,6 +294,9 @@ public class UserManager {
         return Math.min(deltaSeconds, this.maxHeartbeatDeltaSeconds);
     }
 
+    /**
+     * 统计用户集合的总学习秒数（全量累计）。
+     */
     private Map<String, Long> sumAllStudySeconds(List<String> userIds) {
         Map<String, Long> result = new HashMap<>();
         for (Object[] row : this.userStudyDailyDAO.sumAllStudySeconds(userIds)) {
@@ -287,13 +305,138 @@ public class UserManager {
         return result;
     }
 
-    private UserDO getActiveUserOrThrow(String userId) {
+    /**
+     * 统计用户集合从 startDate（含）起的累计学习秒数。
+     */
+    private Map<String, Long> sumStudySecondsSince(List<String> userIds, LocalDate startDate) {
+        Map<String, Long> result = new HashMap<>();
+        for (Object[] row : this.userStudyDailyDAO.sumStudySecondsSince(userIds, startDate)) {
+            result.put((String) row[0], ((Number) row[1]).longValue());
+        }
+        return result;
+    }
+
+    /**
+     * 获取排行榜参与用户：好友 + 自己。
+     */
+    private List<String> getFriendAndSelfIds(String userId) {
+        List<FriendRelationDO> relations = this.friendRelationDAO.findAllByUserAIdOrUserBIdOrderByIdDesc(userId, userId);
+
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (FriendRelationDO r : relations) {
+            ids.add(r.getUserAId().equals(userId) ? r.getUserBId() : r.getUserAId());
+        }
+        ids.add(userId);
+        return new ArrayList<>(ids);
+    }
+
+    /**
+     * 构建单个周期的分页榜单。
+     */
+    private List<LeaderboardEntry> buildRankingEntries(
+            int page,
+            String period,
+            boolean canView,
+            List<String> allIds,
+            Map<String, UserDO> userMap,
+            Map<String, Map<String, VisibilityState>> visibilityStates,
+            Map<String, Map<String, Long>> secondsByPeriod
+    ) {
+        if (!canView) {
+            return List.of();
+        }
+        Map<String, Long> secondsMap = secondsByPeriod.getOrDefault(period, Map.of());
+
+        List<RankCandidate> sorted = allIds.stream()
+                .map(uid -> {
+                    // 用户必须存在
+                    UserDO user = userMap.get(uid);
+                    if (user == null) return null;
+                    // 用户必须设置了该周期可见
+                    VisibilityState state = visibilityStates
+                            .getOrDefault(uid, Map.of())
+                            .getOrDefault(period, VisibilityState.defaultVisible());
+                    if (!state.visible()) return null;
+                    // 学习时长必须大于 0
+                    long minutes = this.toMinutes(secondsMap.getOrDefault(uid, 0L));
+                    if (minutes <= 0) return null;
+                    // 构造候选对象
+                    return new RankCandidate(uid, user.getNick(), user.getAvatar(), minutes);
+                })
+                .filter(Objects::nonNull)
+                .sorted(Comparator
+                        .comparingLong(RankCandidate::minutes).reversed()
+                        .thenComparing(RankCandidate::userId))
+                .toList();
+
+        int from = Math.min((page - 1) * LEADERBOARD_PAGE_SIZE, sorted.size());
+        int to = Math.min(from + LEADERBOARD_PAGE_SIZE, sorted.size());
+        List<LeaderboardEntry> pageItems = new ArrayList<>(to - from);
+        for (int i = from; i < to; i++) {
+            RankCandidate c = sorted.get(i);
+            pageItems.add(new LeaderboardEntry(c.avatar(), c.name(), c.minutes(), i + 1));
+        }
+        return pageItems;
+    }
+
+    /**
+     * 秒转分钟，向下取整。
+     */
+    private long toMinutes(long seconds) {
+        return Math.max(seconds, 0) / 60;
+    }
+
+    /**
+     * 计算当前用户各周期是否可查看榜单。
+     */
+    private LeaderboardPermissions buildPermissions(String userId, Map<String, Map<String, VisibilityState>> visibilityStates) {
+        Map<String, VisibilityState> myVisibility = visibilityStates.getOrDefault(userId, this.defaultVisibilityStateMap());
+        return new LeaderboardPermissions(
+                myVisibility.getOrDefault(PERIOD_LAST_24H, VisibilityState.defaultVisible()).visible(),
+                myVisibility.getOrDefault(PERIOD_LAST_3D, VisibilityState.defaultVisible()).visible(),
+                myVisibility.getOrDefault(PERIOD_LAST_7D, VisibilityState.defaultVisible()).visible(),
+                myVisibility.getOrDefault(PERIOD_LAST_30D, VisibilityState.defaultVisible()).visible(),
+                myVisibility.getOrDefault(PERIOD_TOTAL, VisibilityState.defaultVisible()).visible()
+        );
+    }
+
+    /**
+     * 批量从 DB 读取可见性；缺省为公开。
+     */
+    private Map<String, Map<String, VisibilityState>> loadVisibilityStatesFromDb(List<String> userIds) {
+        // 构建默认集
+        Map<String, Map<String, VisibilityState>> result = new HashMap<>();
+        for (String userId : userIds) {
+            result.put(userId, this.defaultVisibilityStateMap());
+        }
+
+        // 读数据库
+        List<UserStudyVisibilityDO> rows = this.userStudyVisibilityDAO.findAllByUserIdInAndPeriodIn(userIds, PERIODS);
+        // 用数据库覆盖默认集
+        for (UserStudyVisibilityDO row : rows) {
+            result.computeIfAbsent(row.getUserId(), k -> this.defaultVisibilityStateMap())
+                    .put(row.getPeriod(), new VisibilityState(row.isPublic()));
+        }
+        return result;
+    }
+
+    /**
+     * 构造默认可见性映射（全部公开）。
+     */
+    private Map<String, VisibilityState> defaultVisibilityStateMap() {
+        Map<String, VisibilityState> map = new HashMap<>();
+        for (String period : PERIODS) {
+            map.put(period, VisibilityState.defaultVisible());
+        }
+        return map;
+    }
+
+    private void getActiveUserOrThrow(String userId) {
         UserDO user = this.userDAO.findById(userId)
                 .orElseThrow(() -> new YiReadException(ErrCodes.USER_NOT_EXIST, userId));
         if (user.getStatus() != UserStatusType.ACTIVE) {
             throw new YiReadException(ErrCodes.USER_STATUS_NOT_ACTIVE);
         }
-        return user;
     }
 
     // ── Records ──────────────────────────────────────────────────────────────
@@ -314,7 +457,8 @@ public class UserManager {
 
     public record HeartbeatResult(
             Instant serverTime
-    ) {}
+    ) {
+    }
 
     public record PresenceSnapshot(
             boolean online
@@ -324,12 +468,62 @@ public class UserManager {
         }
     }
 
-    public record LeaderboardItem(
+    public record StudyLeaderboardResult(
+            LeaderboardStats stats,
+            LeaderboardRankings rankings,
+            LeaderboardPermissions permissions,
+            LocalDateTime updatedAt
+    ) {
+    }
+
+    public record LeaderboardStats(
+            long last24hMinutes,
+            long last3dMinutes,
+            long last7dMinutes,
+            long last30dMinutes,
+            long totalMinutes
+    ) {
+    }
+
+    public record LeaderboardRankings(
+            List<LeaderboardEntry> last24h,
+            List<LeaderboardEntry> last3d,
+            List<LeaderboardEntry> last7d,
+            List<LeaderboardEntry> last30d,
+            List<LeaderboardEntry> total
+    ) {
+    }
+
+    public record LeaderboardPermissions(
+            boolean last24hCanView,
+            boolean last3dCanView,
+            boolean last7dCanView,
+            boolean last30dCanView,
+            boolean totalCanView
+    ) {
+    }
+
+    public record LeaderboardEntry(
+            String userAvatar,
+            String name,
+            long minutes,
+            int rank
+    ) {
+    }
+
+    private record VisibilityState(
+            boolean visible
+    ) {
+        private static VisibilityState defaultVisible() {
+            return new VisibilityState(true);
+        }
+    }
+
+    private record RankCandidate(
             String userId,
-            String nick,
+            String name,
             String avatar,
-            long studySeconds,
-            boolean online,
-            boolean isSelf
-    ) {}
+            long minutes
+    ) {
+    }
 }
