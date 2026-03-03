@@ -63,18 +63,31 @@ public class FriendController {
     }
 
     @PostMapping("/apply_inbox")
-    @Operation(summary = "申请收件箱", description = "查询收到的待处理好友申请")
+    @Operation(summary = "申请列表", description = "查询收到的和发出的好友申请（所有状态）")
     public Result<ApplyInboxResp> applyInbox() {
         String userId = RequestInfo.getUserIdOrThrow();
-        return Result.success(new ApplyInboxResp(this.friendManager.listApplyInbox(userId).stream()
-                .map(a -> new ApplyInboxResp.Item(
-                        IdObfuscateUtils.obfuscateFriendApplyId(a.applyId()),
-                        a.fromUserId(),
-                        a.fromUserNick(),
-                        a.fromUserAvatar(),
-                        a.remark(),
-                        a.timeCreated() == null ? 0 : a.timeCreated().toEpochMilli()))
-                .toList()));
+        FriendManager.ApplyListResult result = this.friendManager.listApplyInbox(userId);
+        return Result.success(new ApplyInboxResp(
+                result.received().stream()
+                        .map(a -> new ApplyInboxResp.ReceivedItem(
+                                IdObfuscateUtils.obfuscateFriendApplyId(a.applyId()),
+                                a.fromUserId(),
+                                a.fromUserNick(),
+                                a.fromUserAvatar(),
+                                a.remark(),
+                                a.status().name(),
+                                a.timeCreated() == null ? 0 : a.timeCreated().toEpochMilli()))
+                        .toList(),
+                result.sent().stream()
+                        .map(a -> new ApplyInboxResp.SentItem(
+                                IdObfuscateUtils.obfuscateFriendApplyId(a.applyId()),
+                                a.toUserId(),
+                                a.toUserNick(),
+                                a.toUserAvatar(),
+                                a.remark(),
+                                a.status().name(),
+                                a.timeCreated() == null ? 0 : a.timeCreated().toEpochMilli()))
+                        .toList()));
     }
 
     @PostMapping("/apply_decide")

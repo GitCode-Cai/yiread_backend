@@ -1,7 +1,6 @@
 package com.yiread.biz.friend.dao;
 
 import com.yiread.biz.friend.domain.FriendApplyDO;
-import com.yiread.biz.friend.domain.FriendApplyStatus;
 import org.springframework.data.repository.Repository;
 
 import java.util.List;
@@ -12,7 +11,9 @@ public interface FriendApplyDAO extends Repository<FriendApplyDO, Long> {
 
     Optional<FriendApplyDO> findByFromUserIdAndToUserId(String fromUserId, String toUserId);
 
-    List<FriendApplyDO> findAllByToUserIdAndStatusOrderByIdDesc(String toUserId, FriendApplyStatus status);
+    List<FriendApplyDO> findAllByToUserIdOrderByIdDesc(String toUserId);
+
+    List<FriendApplyDO> findAllByFromUserIdOrderByIdDesc(String fromUserId);
 
     void save(FriendApplyDO friendApplyDO);
 

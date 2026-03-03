@@ -132,19 +132,28 @@ public class FriendManager {
     }
 
     /**
-     * 列出申请列表
+     * 列出申请列表（收到的 + 自己发出的，所有状态）
      */
-    public List<ApplyInboxItem> listApplyInbox(String userId) {
-        List<FriendApplyDO> applies = this.friendApplyDAO.findAllByToUserIdAndStatusOrderByIdDesc(userId, FriendApplyStatus.PENDING);
-        List<ApplyInboxItem> result = new ArrayList<>(applies.size());
-        // 将数据库DO转成VO返回给前端
-        for (FriendApplyDO apply : applies) {
+    public ApplyListResult listApplyInbox(String userId) {
+        // 收到的申请
+        List<FriendApplyDO> received = this.friendApplyDAO.findAllByToUserIdOrderByIdDesc(userId);
+        List<ApplyInboxItem> receivedItems = new ArrayList<>(received.size());
+        for (FriendApplyDO apply : received) {
             UserDO fromUser = this.userDAO.findById(apply.getFromUserId()).orElse(null);
             String nick = fromUser == null ? "" : fromUser.getNick();
             String avatar = fromUser == null ? null : fromUser.getAvatar();
-            result.add(new ApplyInboxItem(apply.getId(), apply.getFromUserId(), nick, avatar, apply.getRemark(), apply.getTimeCreated()));
+            receivedItems.add(new ApplyInboxItem(apply.getId(), apply.getFromUserId(), nick, avatar, apply.getRemark(), apply.getStatus(), apply.getTimeCreated()));
         }
-        return result;
+        // 发出的申请
+        List<FriendApplyDO> sent = this.friendApplyDAO.findAllByFromUserIdOrderByIdDesc(userId);
+        List<ApplySentItem> sentItems = new ArrayList<>(sent.size());
+        for (FriendApplyDO apply : sent) {
+            UserDO toUser = this.userDAO.findById(apply.getToUserId()).orElse(null);
+            String nick = toUser == null ? "" : toUser.getNick();
+            String avatar = toUser == null ? null : toUser.getAvatar();
+            sentItems.add(new ApplySentItem(apply.getId(), apply.getToUserId(), nick, avatar, apply.getRemark(), apply.getStatus(), apply.getTimeCreated()));
+        }
+        return new ApplyListResult(receivedItems, sentItems);
     }
 
     /**
@@ -285,12 +294,30 @@ public class FriendManager {
         REOPENED
     }
 
+    public record ApplyListResult(
+            List<ApplyInboxItem> received,
+            List<ApplySentItem> sent
+    ) {
+    }
+
     public record ApplyInboxItem(
             long applyId,
             String fromUserId,
             String fromUserNick,
             String fromUserAvatar,
             String remark,
+            FriendApplyStatus status,
+            Instant timeCreated
+    ) {
+    }
+
+    public record ApplySentItem(
+            long applyId,
+            String toUserId,
+            String toUserNick,
+            String toUserAvatar,
+            String remark,
+            FriendApplyStatus status,
             Instant timeCreated
     ) {
     }
