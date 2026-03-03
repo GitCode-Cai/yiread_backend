@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
 public class UserManager {
     //    private static final Map<String /* token */, String /* userId */> wxLoginStatusMap = new HashMap<>();
     private static final int DEFAULT_USER_TOKEN_QUOTA = 1000000;
-    private static final int LEADERBOARD_PAGE_SIZE = 5;
     private static final String PERIOD_LAST_24H = "last_24h";
     private static final String PERIOD_LAST_3D = "last_3d";
     private static final String PERIOD_LAST_7D = "last_7d";
@@ -233,13 +232,9 @@ public class UserManager {
     /**
      * 查询学习时长排行榜（一次返回日榜/3日榜/7日榜/30日榜/总榜）。
      */
-    public StudyLeaderboardResult getStudyLeaderboard(
-            String userId,
-            Integer pageNo
-    ) {
+    public StudyLeaderboardResult getStudyLeaderboard(String userId) {
         this.getActiveUserOrThrow(userId);
-        int page = (pageNo == null || pageNo < 1) ? 1 : pageNo;
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(this.appTimeZone);
         List<String> allIds = this.getFriendAndSelfIds(userId);
         // 从数据库读取所有人的学习时长是否展示
         Map<String, Map<String, VisibilityState>> visibilityStates = this.loadVisibilityStatesFromDb(allIds);
@@ -268,11 +263,11 @@ public class UserManager {
         Map<String, UserDO> userMap = this.userDAO.findAllByIdIn(allIds).stream()
                 .collect(Collectors.toMap(UserDO::getId, u -> u));
         LeaderboardRankings rankings = new LeaderboardRankings(
-                this.buildRankingEntries(page, PERIOD_LAST_24H, permissions.last24hCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
-                this.buildRankingEntries(page, PERIOD_LAST_3D, permissions.last3dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
-                this.buildRankingEntries(page, PERIOD_LAST_7D, permissions.last7dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
-                this.buildRankingEntries(page, PERIOD_LAST_30D, permissions.last30dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
-                this.buildRankingEntries(page, PERIOD_TOTAL, permissions.totalCanView(), allIds, userMap, visibilityStates, secondsByPeriod)
+                this.buildRankingEntries(PERIOD_LAST_24H, permissions.last24hCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(PERIOD_LAST_3D, permissions.last3dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(PERIOD_LAST_7D, permissions.last7dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(PERIOD_LAST_30D, permissions.last30dCanView(), allIds, userMap, visibilityStates, secondsByPeriod),
+                this.buildRankingEntries(PERIOD_TOTAL, permissions.totalCanView(), allIds, userMap, visibilityStates, secondsByPeriod)
         );
 
         return new StudyLeaderboardResult(stats, rankings, permissions, now);
@@ -331,10 +326,9 @@ public class UserManager {
     }
 
     /**
-     * 构建单个周期的分页榜单。
+     * 构建单个周期的完整榜单。
      */
     private List<LeaderboardEntry> buildRankingEntries(
-            int page,
             String period,
             boolean canView,
             List<String> allIds,
@@ -349,18 +343,14 @@ public class UserManager {
 
         List<RankCandidate> sorted = allIds.stream()
                 .map(uid -> {
-                    // 用户必须存在
                     UserDO user = userMap.get(uid);
                     if (user == null) return null;
-                    // 用户必须设置了该周期可见
                     VisibilityState state = visibilityStates
                             .getOrDefault(uid, Map.of())
                             .getOrDefault(period, VisibilityState.defaultVisible());
                     if (!state.visible()) return null;
-                    // 学习时长必须大于 0
                     long minutes = this.toMinutes(secondsMap.getOrDefault(uid, 0L));
                     if (minutes <= 0) return null;
-                    // 构造候选对象
                     return new RankCandidate(uid, user.getNick(), user.getAvatar(), minutes);
                 })
                 .filter(Objects::nonNull)
@@ -369,14 +359,12 @@ public class UserManager {
                         .thenComparing(RankCandidate::userId))
                 .toList();
 
-        int from = Math.min((page - 1) * LEADERBOARD_PAGE_SIZE, sorted.size());
-        int to = Math.min(from + LEADERBOARD_PAGE_SIZE, sorted.size());
-        List<LeaderboardEntry> pageItems = new ArrayList<>(to - from);
-        for (int i = from; i < to; i++) {
+        List<LeaderboardEntry> entries = new ArrayList<>(sorted.size());
+        for (int i = 0; i < sorted.size(); i++) {
             RankCandidate c = sorted.get(i);
-            pageItems.add(new LeaderboardEntry(c.avatar(), c.name(), c.minutes(), i + 1));
+            entries.add(new LeaderboardEntry(c.avatar(), c.name(), c.minutes(), i + 1));
         }
-        return pageItems;
+        return entries;
     }
 
     /**

@@ -83,11 +83,9 @@ public class UserController {
 
     @PostMapping("/leaderboard/study")
     @Operation(summary = "好友学习时长排行榜", description = "一次返回日榜/3日榜/7日榜/30日榜/总榜，以及当前用户统计和可查看权限")
-    public Result<LeaderboardResp> studyLeaderboard(@Valid @RequestBody LeaderboardReq req) {
+    public Result<LeaderboardResp> studyLeaderboard() {
         String userId = RequestInfo.getUserIdOrThrow();
-        UserManager.StudyLeaderboardResult result = this.userManager.getStudyLeaderboard(
-                userId,
-                req.getPage());
+        UserManager.StudyLeaderboardResult result = this.userManager.getStudyLeaderboard(userId);
         return Result.success(new LeaderboardResp(
                 new LeaderboardResp.Stats(
                         result.stats().last24hMinutes(),
