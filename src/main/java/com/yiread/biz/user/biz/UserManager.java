@@ -232,23 +232,12 @@ public class UserManager {
     // ── 排行榜可见性 ──────────────────────────────────────────────────────────
 
     @Transactional
-    public void updateLeaderboardVisibility(String userId, VisibilityUpdate update) {
+    public void updateLeaderboardVisibility(String userId, String period, boolean isPublic) {
         this.getActiveUserOrThrow(userId);
-        if (update.last24h() != null) {
-            this.saveVisibilityStateToDb(userId, PERIOD_LAST_24H, update.last24h());
+        if (!PERIODS.contains(period)) {
+            throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "period: " + period);
         }
-        if (update.last3d() != null) {
-            this.saveVisibilityStateToDb(userId, PERIOD_LAST_3D, update.last3d());
-        }
-        if (update.last7d() != null) {
-            this.saveVisibilityStateToDb(userId, PERIOD_LAST_7D, update.last7d());
-        }
-        if (update.last30d() != null) {
-            this.saveVisibilityStateToDb(userId, PERIOD_LAST_30D, update.last30d());
-        }
-        if (update.total() != null) {
-            this.saveVisibilityStateToDb(userId, PERIOD_TOTAL, update.total());
-        }
+        this.saveVisibilityStateToDb(userId, period, isPublic);
     }
 
     // ── 学习时长排行榜 ────────────────────────────────────────────────────────
@@ -466,8 +455,8 @@ public class UserManager {
                 throw new YiReadException(ErrCodes.VISIBILITY_HIDE_COOLDOWN_NOT_ELAPSED, remainingMinutes);
             }
         }
-        // 记录公开时间
-        if (isPublic) {
+        // 仅在"已存在的隐藏记录"切换回公开时记录时间，新建记录或重复确认公开不记录
+        if (isPublic && row.getId() != null && !row.isPublic()) {
             row.setTimeSetPublic(now);
         }
         row.setPublic(isPublic);
@@ -560,15 +549,6 @@ public class UserManager {
         private static VisibilityState defaultVisible() {
             return new VisibilityState(true);
         }
-    }
-
-    public record VisibilityUpdate(
-            Boolean last24h,
-            Boolean last3d,
-            Boolean last7d,
-            Boolean last30d,
-            Boolean total
-    ) {
     }
 
     private record RankCandidate(

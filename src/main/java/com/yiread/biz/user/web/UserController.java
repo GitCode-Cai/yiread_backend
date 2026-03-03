@@ -1,5 +1,6 @@
 package com.yiread.biz.user.web;
 
+import com.yiread.base.err.YiReadException;
 import com.yiread.base.result.Result;
 import com.yiread.base.web.LoginState;
 import com.yiread.base.web.RequestInfo;
@@ -112,8 +113,11 @@ public class UserController {
     @Operation(summary = "修改排行榜可见性", description = "设置当前用户各周期学习时长的公开/隐藏状态，不传的字段保持不变")
     public Result<Void> updateLeaderboardVisibility(@Valid @RequestBody UpdateVisibilityReq req) {
         String userId = RequestInfo.getUserIdOrThrow();
-        this.userManager.updateLeaderboardVisibility(userId, new UserManager.VisibilityUpdate(
-                req.getLast24h(), req.getLast3d(), req.getLast7d(), req.getLast30d(), req.getTotal()));
+        try {
+            this.userManager.updateLeaderboardVisibility(userId, req.getPeriod(), req.getIsPublic());
+        } catch (YiReadException e) {
+            return Result.fail(e.getErrCode().name(), e.getMessage());
+        }
         return Result.success(null);
     }
 

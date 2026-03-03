@@ -2,29 +2,20 @@ package com.yiread.biz.user.web;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
 @Schema(name = "UpdateVisibilityReq", description = "修改排行榜可见性请求")
 public class UpdateVisibilityReq {
 
-    @JsonProperty("last_24h")
-    @Schema(description = "日榜是否公开，不传则不修改")
-    private Boolean last24h;
+    @NotEmpty
+    @Schema(description = "榜单周期：last_24h / last_3d / last_7d / last_30d / total")
+    private String period;
 
-    @JsonProperty("last_3d")
-    @Schema(description = "3日榜是否公开，不传则不修改")
-    private Boolean last3d;
-
-    @JsonProperty("last_7d")
-    @Schema(description = "7日榜是否公开，不传则不修改")
-    private Boolean last7d;
-
-    @JsonProperty("last_30d")
-    @Schema(description = "30日榜是否公开，不传则不修改")
-    private Boolean last30d;
-
-    @JsonProperty("total")
-    @Schema(description = "总榜是否公开，不传则不修改")
-    private Boolean total;
+    @NotNull
+    @JsonProperty("is_public")
+    @Schema(description = "是否公开")
+    private Boolean isPublic;
 }
