@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,6 +38,7 @@ public class UserManager {
     private static final String PERIOD_TOTAL = "total";
     private static final List<String> PERIODS = List.of(
             PERIOD_LAST_24H, PERIOD_LAST_3D, PERIOD_LAST_7D, PERIOD_LAST_30D, PERIOD_TOTAL);
+    private static final long HIDE_COOLDOWN_HOURS = 24;
 
     private final UserDAO userDAO;
     private final UserTokenQuotaDAO userTokenQuotaDAO;
@@ -443,6 +445,8 @@ public class UserManager {
 
     /**
      * 写入或更新单条可见性记录。
+     * 公开→隐藏时：若上次设为公开距今不足 24 小时则拒绝（timeSetPublic==null 视为初始状态，直接允许）。
+     * 隐藏→公开时：无限制，同时记录 timeSetPublic。
      */
     private void saveVisibilityStateToDb(String userId, String statScope, boolean isPublic) {
         UserStudyVisibilityDO row = this.userStudyVisibilityDAO
@@ -453,6 +457,19 @@ public class UserManager {
                     newRow.setStatScope(statScope);
                     return newRow;
                 });
+        LocalDateTime now = LocalDateTime.now();
+        // 公开转隐藏时,并且之前有过公开时间的记录
+        if (!isPublic && row.isPublic() && row.getTimeSetPublic() != null) {
+            long elapsedMinutes = Duration.between(row.getTimeSetPublic(), now).toMinutes();
+            long remainingMinutes = HIDE_COOLDOWN_HOURS * 60 - elapsedMinutes;
+            if (remainingMinutes > 0) {
+                throw new YiReadException(ErrCodes.VISIBILITY_HIDE_COOLDOWN_NOT_ELAPSED, remainingMinutes);
+            }
+        }
+        // 记录公开时间
+        if (isPublic) {
+            row.setTimeSetPublic(now);
+        }
         row.setPublic(isPublic);
         this.userStudyVisibilityDAO.saveAndFlush(row);
     }

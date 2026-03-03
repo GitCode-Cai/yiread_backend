@@ -40,6 +40,7 @@ public enum ErrCodes implements ErrCode {
     USER_NOT_LOGIN("请先登录", ShowErrMsgToUser.YES),
     USER_TOKEN_QUOTA_NOT_FOUND("用户配额记录不存在. userId: %s, now: %s"),
     USER_TOKEN_QUOTA_EXCEED("您的额度已耗尽，请充值或联系客服", ShowErrMsgToUser.YES),
+    VISIBILITY_HIDE_COOLDOWN_NOT_ELAPSED("设为公开后需等待24小时方可隐藏，请 %d 分钟后再试", ShowErrMsgToUser.YES),
     FRIEND_INVITE_TOKEN_INVALID("邀请链接无效或已过期", ShowErrMsgToUser.YES),
     FRIEND_APPLY_SELF_NOT_ALLOWED("不能添加自己为好友", ShowErrMsgToUser.YES),
     FRIEND_APPLY_NOT_FOUND("好友申请 %s 不存在"),
