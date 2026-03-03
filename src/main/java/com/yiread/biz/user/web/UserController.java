@@ -74,10 +74,10 @@ public class UserController {
         String userId = RequestInfo.getUserIdOrThrow();
         UserManager.HeartbeatResult result = this.userManager.heartbeat(
                 userId,
-                req.getClientTs(),
+                req.getClientTimestamp(),
                 req.getSessionId(),
-                req.getSeq(),
-                req.getActive() == null || req.getActive());
+                req.getHeartbeatCount(),
+                true);
         return Result.success(new HeartbeatResp(
                 result.serverTime().toEpochMilli()));
     }

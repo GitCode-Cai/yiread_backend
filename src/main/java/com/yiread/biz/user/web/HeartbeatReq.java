@@ -11,7 +11,7 @@ public class HeartbeatReq {
 
     @Min(0)
     @Schema(description = "客户端时间戳（毫秒）")
-    private long clientTs;
+    private long clientTimestamp;
 
     @NotEmpty
     @Schema(description = "会话ID，同一次应用生命周期内保持不变")
@@ -19,8 +19,5 @@ public class HeartbeatReq {
 
     @Min(0)
     @Schema(description = "会话内递增序号，每次心跳+1")
-    private long seq;
-
-    @Schema(description = "是否前台活跃，为false时不累计学习时长，不传默认true")
-    private Boolean active;
+    private long heartbeatCount;
 }
