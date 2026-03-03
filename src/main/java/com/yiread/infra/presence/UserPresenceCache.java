@@ -1,6 +1,7 @@
 package com.yiread.infra.presence;
 
-import com.alibaba.fastjson.JSON;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -16,19 +17,23 @@ import java.util.concurrent.TimeUnit;
  * Key: user:presence:{userId}，TTL 由 user.presence.online-window-seconds 决定。
  * Key 存在 = 在线；Key 过期/不存在 = 离线。
  */
+@Slf4j
 @Component
 public class UserPresenceCache {
 
     private static final String KEY_PREFIX = "user:presence:";
 
     private final StringRedisTemplate redis;
+    private final ObjectMapper objectMapper;
     private final long onlineWindowSeconds;
 
     public UserPresenceCache(
             StringRedisTemplate redis,
+            ObjectMapper objectMapper,
             @Value("${user.presence.online-window-seconds:120}") long onlineWindowSeconds
     ) {
         this.redis = redis;
+        this.objectMapper = objectMapper;
         this.onlineWindowSeconds = onlineWindowSeconds;
     }
 
@@ -40,17 +45,22 @@ public class UserPresenceCache {
         if (json == null || json.isBlank()) {
             return null;
         }
-        return JSON.parseObject(json, PresenceData.class);
+        try {
+            return this.objectMapper.readValue(json, PresenceData.class);
+        } catch (Exception e) {
+            log.warn("Failed to deserialize presence data for user {}: {}", userId, e.getMessage());
+            return null;
+        }
     }
 
     /** 写入新心跳数据并刷新 TTL */
     public void set(String userId, PresenceData data) {
-        this.redis.opsForValue().set(
-                KEY_PREFIX + userId,
-                JSON.toJSONString(data),
-                this.onlineWindowSeconds,
-                TimeUnit.SECONDS
-        );
+        try {
+            String json = this.objectMapper.writeValueAsString(data);
+            this.redis.opsForValue().set(KEY_PREFIX + userId, json, this.onlineWindowSeconds, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.warn("Failed to serialize presence data for user {}: {}", userId, e.getMessage());
+        }
     }
 
     /** 批量判断在线状态（pipeline 减少 RTT） */

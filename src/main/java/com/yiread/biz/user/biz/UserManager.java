@@ -183,7 +183,7 @@ public class UserManager {
         long addSeconds = this.calcAddSeconds(prev, clientTs, sessionId, seq, active);
         if (addSeconds > 0) {
             // 累计当日学习时长
-            LocalDate today = LocalDate.now(this.appTimeZone);
+            LocalDate today = LocalDate.now();
             UserStudyDailyDO daily = this.userStudyDailyDAO.findByUserIdAndStudyDate(userId, today).orElse(null);
             if (daily == null) {
                 daily = new UserStudyDailyDO();
