@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -28,17 +27,14 @@ public class AiProxy {
 
     private final String aiUrl;
     private final String aiKey;
-    private final EmbeddingModel embeddingModel;
 
     public AiProxy(@Value("${ai.url}") String aiUrl,
                    @Value("${ai.key}") String aiKey,
                    @Value("${ai.proxy.enabled}") boolean aiProxyEnabled,
                    @Value("${ai.proxy.host}") String aiProxyHost,
-                   @Value("${ai.proxy.port}") int aiProxyPort,
-                   EmbeddingModel embeddingModel) {
+                   @Value("${ai.proxy.port}") int aiProxyPort) {
         this.aiUrl = aiUrl;
         this.aiKey = aiKey;
-        this.embeddingModel = embeddingModel;
 
         if (aiProxyEnabled) {
             this.httpClient = HttpClient.newBuilder()
@@ -47,10 +43,6 @@ public class AiProxy {
         } else {
             this.httpClient = HttpClient.newHttpClient();
         }
-    }
-
-    public float[] embed(String text) {
-        return this.embeddingModel.embed(text);
     }
 
     public AiOutput callAiAndWait(LlmType llmType, Message... messages) {
@@ -112,7 +104,7 @@ public class AiProxy {
      * @param sink           数据流接收器
      * @param tokenUsedTotal 累计token使用数
      */
-    private void handleHttpResponse(HttpResponse<java.util.stream.Stream<String>> response, FluxSink<AiOutput> sink, int[] tokenUsedTotal, AiOutputAccumulator accumulator) {
+    private void handleHttpResponse(HttpResponse<Stream<String>> response, FluxSink<AiOutput> sink, int[] tokenUsedTotal, AiOutputAccumulator accumulator) {
         response.body().forEach(line -> {
             if (!line.startsWith("data:")) {
                 return;
