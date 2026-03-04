@@ -113,16 +113,27 @@ public class FriendController {
         String userId = RequestInfo.getUserIdOrThrow();
         List<FriendManager.FriendListItem> friends = this.friendManager.listFriends(userId);
         List<String> friendIds = friends.stream().map(FriendManager.FriendListItem::friendUserId).toList();
+
         Map<String, UserManager.PresenceSnapshot> presenceMap = this.userManager.getPresenceSnapshots(friendIds);
+        Map<String, UserManager.FriendStudyInfo> studyInfoMap = this.userManager.getFriendStudyInfoBatch(friendIds);
+
         return Result.success(new FriendListResp(friends.stream()
                 .map(r -> {
                     UserManager.PresenceSnapshot snap = presenceMap.getOrDefault(
                             r.friendUserId(), UserManager.PresenceSnapshot.offlineDefault());
+                    UserManager.FriendStudyInfo si = studyInfoMap.get(r.friendUserId());
+                    FriendListResp.StudyInfo studyDTO = si == null ? null : new FriendListResp.StudyInfo(
+                            si.last24hMinutes(), si.last24hPublic(),
+                            si.last3dMinutes(),  si.last3dPublic(),
+                            si.last7dMinutes(),  si.last7dPublic(),
+                            si.last30dMinutes(), si.last30dPublic(),
+                            si.totalMinutes(),   si.totalPublic());
                     return new FriendListResp.Item(
                             r.friendUserId(),
                             r.nick(),
                             r.avatar(),
-                            snap.online());
+                            snap.online(),
+                            studyDTO);
                 })
                 .toList()));
     }

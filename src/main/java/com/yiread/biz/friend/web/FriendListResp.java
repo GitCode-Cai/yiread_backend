@@ -25,5 +25,25 @@ public class FriendListResp {
         private String avatar;
         @Schema(description = "是否在线")
         private boolean online;
+        @Schema(description = "好友学习统计与可见性")
+        private StudyInfo study;
+    }
+
+    @Data
+    @AllArgsConstructor
+    @Schema(name = "FriendStudyInfo", description = "好友学习统计与可见性")
+    public static class StudyInfo {
+        @Schema(description = "近 24h 学习分钟数，好友设为隐藏时为 null")
+        private Long last24hMinutes;
+        @Schema(description = "近 24h 是否公开")
+        private boolean last24hPublic;
+        private Long last3dMinutes;
+        private boolean last3dPublic;
+        private Long last7dMinutes;
+        private boolean last7dPublic;
+        private Long last30dMinutes;
+        private boolean last30dPublic;
+        private Long totalMinutes;
+        private boolean totalPublic;
     }
 }

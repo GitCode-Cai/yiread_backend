@@ -206,6 +206,52 @@ public class UserManager {
 
     // ── 在线状态查询 ──────────────────────────────────────────────────────────
 
+    /**
+     * 批量查询好友的学习统计与可见性，供好友列表展示。
+     * 私密周期（visible=false）的 minutes 字段返回 null，不暴露实际数据。
+     */
+    public Map<String, FriendStudyInfo> getFriendStudyInfoBatch(List<String> friendIds) {
+        if (friendIds == null || friendIds.isEmpty()) {
+            return Map.of();
+        }
+        LocalDate today = LocalDateTime.now().toLocalDate();
+
+        // 批量加载可见性（不存在的记录视为公开）
+        Map<String, Map<String, VisibilityState>> visibilityStates = this.loadVisibilityStatesFromDb(friendIds);
+
+        // 五个周期统一批量查询
+        Map<String, Long> s24h   = this.sumStudySecondsSince(friendIds, today);
+        Map<String, Long> s3d    = this.sumStudySecondsSince(friendIds, today.minusDays(2));
+        Map<String, Long> s7d    = this.sumStudySecondsSince(friendIds, today.minusDays(6));
+        Map<String, Long> s30d   = this.sumStudySecondsSince(friendIds, today.minusDays(29));
+        Map<String, Long> stotal = this.sumAllStudySeconds(friendIds);
+
+        Map<String, FriendStudyInfo> result = new HashMap<>();
+        for (String friendId : friendIds) {
+            Map<String, VisibilityState> vis = visibilityStates.getOrDefault(friendId, this.defaultVisibilityStateMap());
+
+            boolean pub24h  = vis.getOrDefault(PERIOD_LAST_24H,  VisibilityState.defaultVisible()).visible();
+            boolean pub3d   = vis.getOrDefault(PERIOD_LAST_3D,   VisibilityState.defaultVisible()).visible();
+            boolean pub7d   = vis.getOrDefault(PERIOD_LAST_7D,   VisibilityState.defaultVisible()).visible();
+            boolean pub30d  = vis.getOrDefault(PERIOD_LAST_30D,  VisibilityState.defaultVisible()).visible();
+            boolean pubTotal = vis.getOrDefault(PERIOD_TOTAL,    VisibilityState.defaultVisible()).visible();
+
+            result.put(friendId, new FriendStudyInfo(
+                    pub24h   ? this.toMinutes(s24h.getOrDefault(friendId, 0L))   : null,
+                    pub24h,
+                    pub3d    ? this.toMinutes(s3d.getOrDefault(friendId, 0L))    : null,
+                    pub3d,
+                    pub7d    ? this.toMinutes(s7d.getOrDefault(friendId, 0L))    : null,
+                    pub7d,
+                    pub30d   ? this.toMinutes(s30d.getOrDefault(friendId, 0L))   : null,
+                    pub30d,
+                    pubTotal ? this.toMinutes(stotal.getOrDefault(friendId, 0L)) : null,
+                    pubTotal
+            ));
+        }
+        return result;
+    }
+
     public PresenceSnapshot getPresenceSnapshot(String userId) {
         Map<String, PresenceSnapshot> map = this.getPresenceSnapshots(List.of(userId));
         return map.getOrDefault(userId, PresenceSnapshot.offlineDefault());
@@ -556,6 +602,20 @@ public class UserManager {
             String name,
             String avatar,
             long minutes
+    ) {
+    }
+
+    public record FriendStudyInfo(
+            Long last24hMinutes,
+            boolean last24hPublic,
+            Long last3dMinutes,
+            boolean last3dPublic,
+            Long last7dMinutes,
+            boolean last7dPublic,
+            Long last30dMinutes,
+            boolean last30dPublic,
+            Long totalMinutes,
+            boolean totalPublic
     ) {
     }
 }
