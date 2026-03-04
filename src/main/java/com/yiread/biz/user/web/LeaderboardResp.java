@@ -67,22 +67,42 @@ public class LeaderboardResp {
 
     @Data
     @AllArgsConstructor
-    @Schema(name = "LeaderboardRespPermissions", description = "可查看权限")
+    @Schema(name = "LeaderboardRespPermissions", description = "可查看权限及隐藏能力")
     public static class Permissions {
         @JsonProperty("last_24h_can_view")
         private boolean last24hCanView;
 
+        @JsonProperty("last_24h_can_hide")
+        @Schema(description = "日榜是否可切换为隐藏（公开后24小时内为false）")
+        private boolean last24hCanHide;
+
         @JsonProperty("last_3d_can_view")
         private boolean last3dCanView;
+
+        @JsonProperty("last_3d_can_hide")
+        @Schema(description = "3日榜是否可切换为隐藏（公开后24小时内为false）")
+        private boolean last3dCanHide;
 
         @JsonProperty("last_7d_can_view")
         private boolean last7dCanView;
 
+        @JsonProperty("last_7d_can_hide")
+        @Schema(description = "7日榜是否可切换为隐藏（公开后24小时内为false）")
+        private boolean last7dCanHide;
+
         @JsonProperty("last_30d_can_view")
         private boolean last30dCanView;
 
+        @JsonProperty("last_30d_can_hide")
+        @Schema(description = "30日榜是否可切换为隐藏（公开后24小时内为false）")
+        private boolean last30dCanHide;
+
         @JsonProperty("total_can_view")
         private boolean totalCanView;
+
+        @JsonProperty("total_can_hide")
+        @Schema(description = "总榜是否可切换为隐藏（公开后24小时内为false）")
+        private boolean totalCanHide;
     }
 
     @Data

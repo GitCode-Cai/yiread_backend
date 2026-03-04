@@ -438,12 +438,17 @@ public class UserManager {
      */
     private LeaderboardPermissions buildPermissions(String userId, Map<String, Map<String, VisibilityState>> visibilityStates) {
         Map<String, VisibilityState> myVisibility = visibilityStates.getOrDefault(userId, this.defaultVisibilityStateMap());
+        VisibilityState v24h  = myVisibility.getOrDefault(PERIOD_LAST_24H,  VisibilityState.defaultVisible());
+        VisibilityState v3d   = myVisibility.getOrDefault(PERIOD_LAST_3D,   VisibilityState.defaultVisible());
+        VisibilityState v7d   = myVisibility.getOrDefault(PERIOD_LAST_7D,   VisibilityState.defaultVisible());
+        VisibilityState v30d  = myVisibility.getOrDefault(PERIOD_LAST_30D,  VisibilityState.defaultVisible());
+        VisibilityState total = myVisibility.getOrDefault(PERIOD_TOTAL,     VisibilityState.defaultVisible());
         return new LeaderboardPermissions(
-                myVisibility.getOrDefault(PERIOD_LAST_24H, VisibilityState.defaultVisible()).visible(),
-                myVisibility.getOrDefault(PERIOD_LAST_3D, VisibilityState.defaultVisible()).visible(),
-                myVisibility.getOrDefault(PERIOD_LAST_7D, VisibilityState.defaultVisible()).visible(),
-                myVisibility.getOrDefault(PERIOD_LAST_30D, VisibilityState.defaultVisible()).visible(),
-                myVisibility.getOrDefault(PERIOD_TOTAL, VisibilityState.defaultVisible()).visible()
+                v24h.visible(),  v24h.canHide(),
+                v3d.visible(),   v3d.canHide(),
+                v7d.visible(),   v7d.canHide(),
+                v30d.visible(),  v30d.canHide(),
+                total.visible(), total.canHide()
         );
     }
 
@@ -460,9 +465,16 @@ public class UserManager {
         // 读数据库
         List<UserStudyVisibilityDO> rows = this.userStudyVisibilityDAO.findAllByUserIdInAndStatScopeIn(userIds, PERIODS);
         // 用数据库覆盖默认集
+        LocalDateTime now = LocalDateTime.now();
         for (UserStudyVisibilityDO row : rows) {
+            // 当前公开且记录过公开时间时，检查冷却期是否已过
+            boolean canHide = true;
+            if (row.isPublic() && row.getTimeSetPublic() != null) {
+                long elapsedMinutes = Duration.between(row.getTimeSetPublic(), now).toMinutes();
+                canHide = (HIDE_COOLDOWN_HOURS * 60 - elapsedMinutes) <= 0;
+            }
             result.computeIfAbsent(row.getUserId(), k -> this.defaultVisibilityStateMap())
-                    .put(row.getStatScope(), new VisibilityState(row.isPublic()));
+                    .put(row.getStatScope(), new VisibilityState(row.isPublic(), canHide));
         }
         return result;
     }
@@ -573,11 +585,11 @@ public class UserManager {
     }
 
     public record LeaderboardPermissions(
-            boolean last24hCanView,
-            boolean last3dCanView,
-            boolean last7dCanView,
-            boolean last30dCanView,
-            boolean totalCanView
+            boolean last24hCanView,  boolean last24hCanHide,
+            boolean last3dCanView,   boolean last3dCanHide,
+            boolean last7dCanView,   boolean last7dCanHide,
+            boolean last30dCanView,  boolean last30dCanHide,
+            boolean totalCanView,    boolean totalCanHide
     ) {
     }
 
@@ -590,10 +602,11 @@ public class UserManager {
     }
 
     private record VisibilityState(
-            boolean visible
+            boolean visible,
+            boolean canHide
     ) {
         private static VisibilityState defaultVisible() {
-            return new VisibilityState(true);
+            return new VisibilityState(true, true);
         }
     }
 

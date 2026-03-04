@@ -101,11 +101,11 @@ public class UserController {
                         this.toRespItems(result.rankings().last30d()),
                         this.toRespItems(result.rankings().total())),
                 new LeaderboardResp.Permissions(
-                        result.permissions().last24hCanView(),
-                        result.permissions().last3dCanView(),
-                        result.permissions().last7dCanView(),
-                        result.permissions().last30dCanView(),
-                        result.permissions().totalCanView()),
+                        result.permissions().last24hCanView(), result.permissions().last24hCanHide(),
+                        result.permissions().last3dCanView(),  result.permissions().last3dCanHide(),
+                        result.permissions().last7dCanView(),  result.permissions().last7dCanHide(),
+                        result.permissions().last30dCanView(), result.permissions().last30dCanHide(),
+                        result.permissions().totalCanView(),   result.permissions().totalCanHide()),
                 result.updatedAt().toString()));
     }
 
