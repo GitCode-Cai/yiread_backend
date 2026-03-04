@@ -92,7 +92,7 @@ public class VideoManager {
                 videoStartMessage.getAttachment().setVideoProgress(video.getProgress());
                 this.messageManager.updateMessage(videoStartMessage);
 
-                videoStartMessage.getAttachment().setVideoStatus(video.getStatus());
+                videoStartMessage.getAttachment().setVideoStatus(VideoStatus.PLAYER);
                 videoStartMessage.getAttachment().setVideoUrl(videoUrl);
                 this.messageManager.appendAssisantMessage(cId, "", null, videoStartMessage.getAttachment());
             }
