@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,8 @@ public interface UserDocumentDAO extends CrudRepository<UserDocumentDO, Long> {
     Optional<UserDocumentDO> findByUserIdAndGlobalDocId(String userId, long globalDocId);
 
     List<UserDocumentDO> findAllByUserIdAndStatusNotOrderByTimeCreatedDesc(String userId, int status);
+
+    List<UserDocumentDO> findAllByUserIdInAndStatusNot(Collection<String> userIds, int status);
 
     @Modifying
     @Transactional

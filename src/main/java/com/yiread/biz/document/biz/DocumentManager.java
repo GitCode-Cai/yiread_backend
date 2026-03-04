@@ -45,6 +45,7 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -183,6 +184,54 @@ public class DocumentManager {
             long userDocId,
             String uploadUrl
     ) {
+    }
+
+    public record CommonDoc(long userDocId, String title, String coverUrl) {}
+
+    /**
+     * 批量查询当前用户（selfUserId）与每位好友的共同书籍。
+     * 共同书籍定义：双方 UserDocumentDO 的 globalDocId 相同且均非 DELETED。
+     * 返回值中的字段取自 selfUserId 侧。
+     */
+    public Map<String, List<CommonDoc>> getCommonDocsBatch(String selfUserId, List<String> friendIds) {
+        if (friendIds == null || friendIds.isEmpty()) {
+            return Map.of();
+        }
+
+        // 一次 DB 查询拿到所有人的非 DELETED 书籍
+        List<String> allIds = new ArrayList<>(friendIds);
+        allIds.add(selfUserId);
+        List<UserDocumentDO> allDocs = this.userDocumentDAO
+                .findAllByUserIdInAndStatusNot(allIds, DocumentStatus.DELETED.intValue());
+
+        // 自己的 globalDocId → UserDocumentDO 映射
+        Map<Long, UserDocumentDO> selfDocsByGlobalId = allDocs.stream()
+                .filter(d -> d.getUserId().equals(selfUserId))
+                .collect(Collectors.toMap(UserDocumentDO::getGlobalDocId, d -> d));
+
+        // 好友的 globalDocId 集合（按好友分组）
+        Map<String, Set<Long>> friendGlobalIds = new HashMap<>();
+        for (UserDocumentDO doc : allDocs) {
+            if (!doc.getUserId().equals(selfUserId)) {
+                friendGlobalIds.computeIfAbsent(doc.getUserId(), k -> new HashSet<>())
+                        .add(doc.getGlobalDocId());
+            }
+        }
+
+        // 求交集，取自己侧的书籍数据
+        Map<String, List<CommonDoc>> result = new HashMap<>();
+        for (String friendId : friendIds) {
+            Set<Long> gids = friendGlobalIds.getOrDefault(friendId, Set.of());
+            List<CommonDoc> common = gids.stream()
+                    .filter(selfDocsByGlobalId::containsKey)
+                    .map(gid -> {
+                        UserDocumentDO d = selfDocsByGlobalId.get(gid);
+                        return new CommonDoc(d.getId(), d.getTitle(), d.getCoverUrl());
+                    })
+                    .toList();
+            result.put(friendId, common);
+        }
+        return result;
     }
 
     public void endUploadGlobalDocument(String userId, String pdfHash) {

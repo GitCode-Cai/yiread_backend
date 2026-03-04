@@ -27,6 +27,20 @@ public class FriendListResp {
         private boolean online;
         @Schema(description = "好友学习统计与可见性")
         private StudyInfo study;
+        @Schema(description = "与好友共同拥有的书籍列表")
+        private List<CommonBook> commonBooks;
+    }
+
+    @Data
+    @AllArgsConstructor
+    @Schema(name = "FriendCommonBook", description = "与好友共同拥有的书籍")
+    public static class CommonBook {
+        @Schema(description = "当前用户侧的文档ID（可用于跳转阅读）")
+        private String userDocId;
+        @Schema(description = "书名（当前用户侧）")
+        private String title;
+        @Schema(description = "封面图URL")
+        private String coverUrl;
     }
 
     @Data

@@ -5,6 +5,7 @@ import com.yiread.base.err.YiReadException;
 import com.yiread.base.result.IdObfuscateUtils;
 import com.yiread.base.result.Result;
 import com.yiread.base.web.RequestInfo;
+import com.yiread.biz.document.biz.DocumentManager;
 import com.yiread.biz.friend.biz.FriendManager;
 import com.yiread.biz.user.biz.UserManager;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,8 @@ public class FriendController {
     private FriendManager friendManager;
     @Resource
     private UserManager userManager;
+    @Resource
+    private DocumentManager documentManager;
 
     @PostMapping("/invite_link")
     @Operation(summary = "生成邀请链接", description = "生成好友邀请链接与签名token")
@@ -116,6 +119,8 @@ public class FriendController {
 
         Map<String, UserManager.PresenceSnapshot> presenceMap = this.userManager.getPresenceSnapshots(friendIds);
         Map<String, UserManager.FriendStudyInfo> studyInfoMap = this.userManager.getFriendStudyInfoBatch(friendIds);
+        Map<String, List<DocumentManager.CommonDoc>> commonDocsMap =
+                this.documentManager.getCommonDocsBatch(userId, friendIds);
 
         return Result.success(new FriendListResp(friends.stream()
                 .map(r -> {
@@ -128,12 +133,21 @@ public class FriendController {
                             si.last7dMinutes(),  si.last7dPublic(),
                             si.last30dMinutes(), si.last30dPublic(),
                             si.totalMinutes(),   si.totalPublic());
+                    List<FriendListResp.CommonBook> commonBooks = commonDocsMap
+                            .getOrDefault(r.friendUserId(), List.of())
+                            .stream()
+                            .map(cd -> new FriendListResp.CommonBook(
+                                    IdObfuscateUtils.obfuscateUserDocId(cd.userDocId()),
+                                    cd.title(),
+                                    cd.coverUrl()))
+                            .toList();
                     return new FriendListResp.Item(
                             r.friendUserId(),
                             r.nick(),
                             r.avatar(),
                             snap.online(),
-                            studyDTO);
+                            studyDTO,
+                            commonBooks);
                 })
                 .toList()));
     }
