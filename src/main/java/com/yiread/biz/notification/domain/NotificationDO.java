@@ -32,7 +32,7 @@ public class NotificationDO {
     private Long refId;
 
     @Column(name = "is_read", nullable = false)
-    private boolean isRead = false;
+    private boolean read = false;
 
     @Column(name = "time_created", nullable = false)
     private Instant timeCreated;

@@ -242,6 +242,19 @@ public class FriendManager {
         return new ApplyDecideResult(ApplyDecideState.REJECTED);
     }
 
+    /**
+     * 向好友发送"学了么"提醒（校验好友关系后落库 + SSE 推送）。
+     */
+    public void sendStudyNudge(String userId, String friendUserId) {
+        if (Objects.equals(userId, friendUserId)) {
+            throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "不能向自己发送提醒");
+        }
+        if (!this.isFriend(userId, friendUserId)) {
+            throw new YiReadException(ErrCodes.FRIEND_NOT_FRIEND);
+        }
+        this.notificationManager.sendStudyNudgeNotification(friendUserId, userId);
+    }
+
     private String buildInviteLink(String token) {
         String separator = this.inviteFrontendUrl.contains("?") ? "&" : "?";
         return this.inviteFrontendUrl + separator + "inviteToken=" + URLEncoder.encode(token, StandardCharsets.UTF_8);

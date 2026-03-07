@@ -89,7 +89,7 @@ public class NotificationManager {
         // 批量查询 fromUser 信息
         List<String> fromUserIds = notifications.stream()
                 .map(NotificationDO::getFromUserId)
-                .distinct()
+                // .distinct()
                 .toList();
         Map<String, UserDO> userMap = this.userDAO.findAllByIdIn(fromUserIds).stream()
                 .collect(Collectors.toMap(UserDO::getId, u -> u));
@@ -103,14 +103,15 @@ public class NotificationManager {
         Map<Long, FriendApplyDO> applyMap = applyRefIds.isEmpty()
                 ? Map.of()
                 : this.friendApplyDAO.findAllByIdIn(applyRefIds).stream()
-                        .collect(Collectors.toMap(FriendApplyDO::getId, a -> a));
+                .collect(Collectors.toMap(FriendApplyDO::getId, a -> a));
 
         List<InboxItem> items = new ArrayList<>(notifications.size());
         for (NotificationDO n : notifications) {
+            // 从缓存 Map 中获取发件人信息
             UserDO fromUser = userMap.get(n.getFromUserId());
             String fromUserNick = fromUser == null ? "" : fromUser.getNick();
             String fromUserAvatar = fromUser == null ? null : fromUser.getAvatar();
-
+            // 如果是好友申请类型，额外获取申请状态
             String applyId = null;
             String applyStatus = null;
             if (n.getType() == NotificationType.FRIEND_APPLY && n.getRefId() != null) {
@@ -120,7 +121,7 @@ public class NotificationManager {
                     applyStatus = apply.getStatus().name();
                 }
             }
-
+            // 组装成返回类型
             items.add(new InboxItem(
                     IdObfuscateUtils.obfuscateNotificationId(n.getId()),
                     n.getType().name(),

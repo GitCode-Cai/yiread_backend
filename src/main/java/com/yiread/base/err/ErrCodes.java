@@ -47,6 +47,7 @@ public enum ErrCodes implements ErrCode {
     FRIEND_APPLY_NO_PERMISSION("没有权限处理该好友申请", ShowErrMsgToUser.YES),
     FRIEND_APPLY_STATUS_INVALID("好友申请状态不合法: %s"),
     FRIEND_INVITER_NOT_AVAILABLE("邀请人不可用"),
+    FRIEND_NOT_FRIEND("对方不是你的好友", ShowErrMsgToUser.YES),
 
     STORAGE_READ_ERROR("存储服务读取异常"),
     STORAGE_WRITE_ERROR("存储服务写入异常"),

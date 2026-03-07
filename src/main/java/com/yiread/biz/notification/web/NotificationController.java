@@ -32,7 +32,7 @@ public class NotificationController {
         return this.sseEmitterRegistry.register(userId);
     }
 
-    @PostMapping(value = "/inbox", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping("/inbox")
     @Operation(summary = "通知收件箱", description = "查询统一通知收件箱（好友申请 + 学了么提醒）")
     public Result<NotificationInboxResp> inbox() {
         String userId = RequestInfo.getUserIdOrThrow();
