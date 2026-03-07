@@ -25,6 +25,8 @@ public class FriendListResp {
         private String avatar;
         @Schema(description = "是否在线")
         private boolean online;
+        @Schema(description = "最后在线时间（epoch 毫秒），用于前端计算离线时长；从未登录过则为 null")
+        private Long lastSeenAt;
         @Schema(description = "好友学习统计与可见性")
         private StudyInfo study;
         @Schema(description = "与好友共同拥有的书籍列表")

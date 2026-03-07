@@ -141,11 +141,13 @@ public class FriendController {
                                     cd.title(),
                                     cd.coverUrl()))
                             .toList();
+                    Long lastSeenAtMs = snap.lastSeenAt() != null ? snap.lastSeenAt().toEpochMilli() : null;
                     return new FriendListResp.Item(
                             r.friendUserId(),
                             r.nick(),
                             r.avatar(),
                             snap.online(),
+                            lastSeenAtMs,
                             studyDTO,
                             commonBooks);
                 })

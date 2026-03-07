@@ -200,6 +200,8 @@ public class UserManager {
 
         // 写 Redis 并刷新 TTL
         this.userPresenceCache.set(userId, new UserPresenceCache.PresenceData(clientTs, sessionId, seq));
+        // 更新最后在线时间（用于离线时长计算）
+        this.userPresenceCache.setLastSeenAt(userId, LocalDateTime.now().atZone(ZoneId.systemDefault()).toEpochSecond());
 
         return new HeartbeatResult(Instant.now());
     }
@@ -264,13 +266,16 @@ public class UserManager {
 
         List<String> dedupedIds = userIds.stream().distinct().toList();
 
-        // 批量查 Redis 在线状态
+        // 批量查 Redis 在线状态与最后在线时间
         Map<String, Boolean> onlineMap = this.userPresenceCache.getOnlineStatus(dedupedIds);
+        Map<String, Long> lastSeenMap = this.userPresenceCache.getLastSeenAtBatch(dedupedIds);
 
         Map<String, PresenceSnapshot> result = new HashMap<>();
         for (String uid : dedupedIds) {
             boolean online = Boolean.TRUE.equals(onlineMap.get(uid));
-            result.put(uid, new PresenceSnapshot(online));
+            Long lastSeenEpochSeconds = lastSeenMap.get(uid);
+            Instant lastSeenAt = lastSeenEpochSeconds != null ? Instant.ofEpochSecond(lastSeenEpochSeconds) : null;
+            result.put(uid, new PresenceSnapshot(online, lastSeenAt));
         }
         return result;
     }
@@ -550,10 +555,12 @@ public class UserManager {
     }
 
     public record PresenceSnapshot(
-            boolean online
+            boolean online,
+            // 最后一次在线时间；用户从未心跳过时为 null
+            Instant lastSeenAt
     ) {
         public static PresenceSnapshot offlineDefault() {
-            return new PresenceSnapshot(false);
+            return new PresenceSnapshot(false, null);
         }
     }
 
