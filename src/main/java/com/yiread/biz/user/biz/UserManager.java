@@ -363,7 +363,6 @@ public class UserManager {
                             .getOrDefault(period, VisibilityState.defaultVisible());
                     if (!state.visible()) return null;
                     long minutes = this.toMinutes(secondsMap.getOrDefault(uid, 0L));
-                    if (minutes <= 0) return null;
                     return new RankCandidate(uid, user.getNick(), user.getAvatar(), minutes);
                 })
                 .filter(Objects::nonNull)
