@@ -1,6 +1,8 @@
 package com.yiread.biz.notification.web;
 
+import com.yiread.base.result.Result;
 import com.yiread.base.web.RequestInfo;
+import com.yiread.biz.notification.biz.NotificationManager;
 import com.yiread.infra.notify.SseEmitterRegistry;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,9 +18,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class NotificationController {
 
     private final SseEmitterRegistry sseEmitterRegistry;
+    private final NotificationManager notificationManager;
 
-    public NotificationController(SseEmitterRegistry sseEmitterRegistry) {
+    public NotificationController(SseEmitterRegistry sseEmitterRegistry, NotificationManager notificationManager) {
         this.sseEmitterRegistry = sseEmitterRegistry;
+        this.notificationManager = notificationManager;
     }
 
     @PostMapping(value = "/subscribe", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -26,5 +30,27 @@ public class NotificationController {
     public SseEmitter subscribe() {
         String userId = RequestInfo.getUserIdOrThrow();
         return this.sseEmitterRegistry.register(userId);
+    }
+
+    @PostMapping(value = "/inbox", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "通知收件箱", description = "查询统一通知收件箱（好友申请 + 学了么提醒）")
+    public Result<NotificationInboxResp> inbox() {
+        String userId = RequestInfo.getUserIdOrThrow();
+        NotificationManager.InboxResult result = this.notificationManager.getInbox(userId);
+        return Result.success(new NotificationInboxResp(
+                result.items().stream()
+                        .map(item -> new NotificationInboxResp.Item(
+                                item.notificationId(),
+                                item.type(),
+                                item.fromUserId(),
+                                item.fromUserNick(),
+                                item.fromUserAvatar(),
+                                item.isRead(),
+                                item.timeCreated(),
+                                item.applyId(),
+                                item.applyStatus()
+                        ))
+                        .toList()
+        ));
     }
 }

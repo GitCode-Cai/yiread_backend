@@ -9,6 +9,8 @@ import java.util.Optional;
 public interface FriendApplyDAO extends Repository<FriendApplyDO, Long> {
     Optional<FriendApplyDO> findById(long id);
 
+    List<FriendApplyDO> findAllByIdIn(List<Long> ids);
+
     Optional<FriendApplyDO> findByFromUserIdAndToUserId(String fromUserId, String toUserId);
 
     List<FriendApplyDO> findAllByToUserIdOrderByIdDesc(String toUserId);

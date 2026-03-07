@@ -7,6 +7,7 @@ import com.yiread.base.result.Result;
 import com.yiread.base.web.RequestInfo;
 import com.yiread.biz.document.biz.DocumentManager;
 import com.yiread.biz.friend.biz.FriendManager;
+import com.yiread.biz.notification.biz.NotificationManager;
 import com.yiread.biz.user.biz.UserManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +32,8 @@ public class FriendController {
     private UserManager userManager;
     @Resource
     private DocumentManager documentManager;
+    @Resource
+    private NotificationManager notificationManager;
 
     @PostMapping("/invite_link")
     @Operation(summary = "生成邀请链接", description = "生成好友邀请链接与签名token")
@@ -108,6 +111,14 @@ public class FriendController {
 
         FriendManager.ApplyDecideResult result = this.friendManager.decideApply(userId, applyId, action);
         return Result.success(new ApplyDecideResp(result.state().name()));
+    }
+
+    @PostMapping("/study_nudge")
+    @Operation(summary = "问他学了么", description = "向好友发送学习提醒通知")
+    public Result<Void> studyNudge(@Valid @RequestBody StudyNudgeReq req) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        this.notificationManager.sendStudyNudgeNotification(req.getFriendUserId(), userId);
+        return Result.success(null);
     }
 
     @PostMapping("/list")
