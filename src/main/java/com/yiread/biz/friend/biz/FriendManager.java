@@ -1,7 +1,9 @@
 package com.yiread.biz.friend.biz;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.yiread.base.err.ErrCodes;
 import com.yiread.base.err.YiReadException;
+import com.yiread.base.result.IdObfuscateUtils;
 import com.yiread.biz.friend.dao.FriendApplyDAO;
 import com.yiread.biz.friend.dao.FriendRelationDAO;
 import com.yiread.biz.friend.domain.FriendApplyDO;
@@ -10,6 +12,7 @@ import com.yiread.biz.friend.domain.FriendRelationDO;
 import com.yiread.biz.user.dao.UserDAO;
 import com.yiread.biz.user.domain.UserDO;
 import com.yiread.biz.user.domain.UserStatusType;
+import com.yiread.infra.notify.SseEmitterRegistry;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -30,6 +33,7 @@ public class FriendManager {
     private final FriendRelationDAO friendRelationDAO;
     private final FriendInviteTokenCodec friendInviteTokenCodec;
     private final UserDAO userDAO;
+    private final SseEmitterRegistry sseEmitterRegistry;
     private final String inviteFrontendUrl;
 
     public FriendManager(
@@ -37,12 +41,14 @@ public class FriendManager {
             FriendRelationDAO friendRelationDAO,
             FriendInviteTokenCodec friendInviteTokenCodec,
             UserDAO userDAO,
+            SseEmitterRegistry sseEmitterRegistry,
             @Value("${friend.invite.frontend-url}") String inviteFrontendUrl
     ) {
         this.friendApplyDAO = friendApplyDAO;
         this.friendRelationDAO = friendRelationDAO;
         this.friendInviteTokenCodec = friendInviteTokenCodec;
         this.userDAO = userDAO;
+        this.sseEmitterRegistry = sseEmitterRegistry;
         this.inviteFrontendUrl = inviteFrontendUrl;
     }
 
@@ -113,6 +119,7 @@ public class FriendManager {
                     apply.setRemark(normalizeRemark(remark));
                     apply.setTimeDecided(null);
                     this.friendApplyDAO.save(apply);
+                    this.pushFriendApplyEvent(toUserId, fromUserId, apply);
                     yield new ApplyResult(ApplyState.REOPENED);
                 }
             };
@@ -127,6 +134,9 @@ public class FriendManager {
         try {
             this.friendApplyDAO.saveAndFlush(apply);
         } catch (DataIntegrityViolationException ignored) {
+        }
+        if (apply.getId() != 0) {
+            this.pushFriendApplyEvent(toUserId, fromUserId, apply);
         }
         return new ApplyResult(ApplyState.CREATED);
     }
@@ -232,6 +242,20 @@ public class FriendManager {
         apply.setTimeDecided(LocalDateTime.now());
         this.friendApplyDAO.save(apply);
         return new ApplyDecideResult(ApplyDecideState.REJECTED);
+    }
+
+    /**
+     * 向被申请人推送好友申请 SSE 事件。
+     */
+    private void pushFriendApplyEvent(String toUserId, String fromUserId, FriendApplyDO apply) {
+        UserDO fromUser = this.userDAO.findById(fromUserId).orElse(null);
+        this.sseEmitterRegistry.send(toUserId, "friend_apply", new FriendApplyEvent(
+                IdObfuscateUtils.obfuscateFriendApplyId(apply.getId()),
+                fromUserId,
+                fromUser == null ? "" : fromUser.getNick(),
+                fromUser == null ? null : fromUser.getAvatar(),
+                apply.getRemark()
+        ));
     }
 
     private String buildInviteLink(String token) {
@@ -349,6 +373,15 @@ public class FriendManager {
     private record UserPair(
             String userAId,
             String userBId
+    ) {
+    }
+
+    public record FriendApplyEvent(
+            @JsonProperty("apply_id") String applyId,
+            @JsonProperty("from_user_id") String fromUserId,
+            @JsonProperty("from_user_nick") String fromUserNick,
+            @JsonProperty("from_user_avatar") String fromUserAvatar,
+            String remark
     ) {
     }
 }
