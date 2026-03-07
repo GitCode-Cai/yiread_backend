@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @Schema(name = "UpdateReq", description = "更新笔记请求")
 public class UpdateReq {
@@ -17,4 +19,6 @@ public class UpdateReq {
     private JSONObject anchor;
     @Schema(description = "颜色标识")
     private String color;
+    @Schema(description = "关联的视频ID列表（混淆后，若非null则替换所有关联）")
+    private List<String> videoIds;
 }

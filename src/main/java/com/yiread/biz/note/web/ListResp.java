@@ -30,5 +30,7 @@ public class ListResp {
         private String content;
         @Schema(description = "颜色标识")
         private String color;
+        @Schema(description = "视频列表（无视频时为空列表）")
+        private List<NoteVideoVO> videos;
     }
 }

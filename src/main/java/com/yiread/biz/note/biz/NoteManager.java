@@ -4,27 +4,33 @@ import com.alibaba.fastjson.JSONObject;
 import com.yiread.base.err.ErrCodes;
 import com.yiread.base.err.YiReadException;
 import com.yiread.base.infra.domain.CommonStatus;
-import com.yiread.biz.note.domain.NoteDO;
-import com.yiread.biz.note.dao.NoteDAO;
 import com.yiread.biz.document.biz.DocumentManager;
-import com.yiread.infra.storage.StorageProxy;
-import jakarta.annotation.Resource;
+import com.yiread.biz.note.dao.NoteDAO;
+import com.yiread.biz.note.dao.NoteVideoDAO;
+import com.yiread.biz.note.domain.NoteDO;
+import com.yiread.biz.note.domain.NoteVideoDO;
+import com.yiread.biz.video.dao.VideoDAO;
+import com.yiread.biz.video.domain.VideoDO;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class NoteManager {
     private static final String DELETED_PREFIX = "d]";
 
-    @Resource
-    private NoteDAO noteDAO;
-    @Resource
-    private DocumentManager documentManager;
-    @Resource
-    private StorageProxy storageProxy;
+    private final NoteDAO noteDAO;
+    private final NoteVideoDAO noteVideoDAO;
+    private final VideoDAO videoDAO;
+    private final DocumentManager documentManager;
 
     private String normalizeContent(String content) {
         return content == null ? "" : content;
@@ -54,11 +60,13 @@ public class NoteManager {
     /**
      * 创建便签
      */
-    public long createNote(String userId, long userDocId, String anchorId, JSONObject anchor, String content, String color) {
+    public long createNote(String userId, long userDocId, String anchorId, JSONObject anchor, String content, String color,
+                           List<Long> videoIds) {
         // 校验当前客户与传入的客户文档关系
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
 
         // 校验当前锚点是否存在，没有则创建
+        // 幂等设计：同一锚点重复创建时直接返回已有便签ID，传入的 videoIds 不做处理
         NoteDO note = this.noteDAO.findByUserDocIdAndAnchorId(userDocId, anchorId).orElse(null);
         if (note != null) {
             return note.getId();
@@ -74,13 +82,25 @@ public class NoteManager {
         note.setColor(color);
         this.noteDAO.save(note);
 
+        // 批量写入视频关联
+        if (videoIds != null && !videoIds.isEmpty()) {
+            long noteId = note.getId();
+            for (Long videoId : videoIds) {
+                NoteVideoDO rel = new NoteVideoDO();
+                rel.setNoteId(noteId);
+                rel.setVideoId(videoId);
+                this.noteVideoDAO.save(rel);
+            }
+        }
+
         return note.getId();
     }
 
     /**
      * 修改便签
      */
-    public void updateNote(String userId, long noteId, String content, JSONObject anchor, String color) {
+    public void updateNote(String userId, long noteId, String content, JSONObject anchor, String color,
+                           List<Long> videoIds) {
         NoteDO note = this.getNoteOrThrow(userId, noteId);
         note.setContent(this.normalizeContent(content));
         if (anchor != null) {
@@ -90,6 +110,38 @@ public class NoteManager {
             note.setColor(color);
         }
         this.noteDAO.save(note);
+
+        // 若传入 videoIds（包括空列表），则替换所有视频关联
+        if (videoIds != null) {
+            this.noteVideoDAO.deleteAllByNoteId(noteId);
+            for (Long videoId : videoIds) {
+                NoteVideoDO rel = new NoteVideoDO();
+                rel.setNoteId(noteId);
+                rel.setVideoId(videoId);
+                this.noteVideoDAO.save(rel);
+            }
+        }
+    }
+
+    /**
+     * 批量加载便签对应的视频列表，按 noteId 分组
+     */
+    public Map<Long, List<VideoDO>> loadNoteVideos(List<Long> noteIds) {
+        List<NoteVideoDO> allRels = this.noteVideoDAO.findAllByNoteIdIn(noteIds);
+        if (allRels.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        List<Long> videoIds = allRels.stream().map(NoteVideoDO::getVideoId).distinct().toList();
+        Map<Long, VideoDO> videoMap = this.videoDAO.findAllByIdIn(videoIds).stream()
+                .collect(Collectors.toMap(VideoDO::getId, v -> v));
+
+        return allRels.stream()
+                .filter(rel -> videoMap.containsKey(rel.getVideoId()))
+                .collect(Collectors.groupingBy(
+                        NoteVideoDO::getNoteId,
+                        Collectors.mapping(rel -> videoMap.get(rel.getVideoId()), Collectors.toList())
+                ));
     }
 
     /**

@@ -48,11 +48,6 @@ public class SseEmitterRegistry {
         }
     }
 
-    public boolean isConnected(String userId) {
-        List<SseEmitter> list = registry.get(userId);
-        return list != null && !list.isEmpty();
-    }
-
     private void remove(String userId, SseEmitter emitter) {
         registry.computeIfPresent(userId, (k, list) -> {
             list.remove(emitter);

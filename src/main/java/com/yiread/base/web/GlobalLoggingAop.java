@@ -22,7 +22,7 @@ public class GlobalLoggingAop {
     @Around("@annotation(org.springframework.web.bind.annotation.PostMapping) ||" +
             "@annotation(org.springframework.web.bind.annotation.GetMapping) || " +
             "@annotation(org.springframework.web.bind.annotation.RequestMapping)")
-    public Object logRequest(ProceedingJoinPoint joinPoint) throws Throwable {
+    public Object logRequest(ProceedingJoinPoint joinPoint) {
         long startTs = System.currentTimeMillis();
         String userId = RequestInfo.getUserIdOrNull();
         String path = RequestInfo.getPath();

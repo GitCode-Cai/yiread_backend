@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
+import java.util.List;
+
 
 @Data
 @Schema(name = "CreateReq", description = "创建笔记请求")
@@ -22,4 +24,6 @@ public class CreateReq {
     private String content;
     @Schema(description = "颜色标识")
     private String color;
+    @Schema(description = "关联的视频ID列表（混淆后，可选）")
+    private List<String> videoIds;
 }
