@@ -10,7 +10,6 @@ import com.yiread.biz.friend.biz.FriendManager;
 import com.yiread.biz.user.biz.UserManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,12 +24,16 @@ import java.util.Map;
 @RequestMapping(value = "/friend", consumes = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "friend", description = "好友关系接口")
 public class FriendController {
-    @Resource
-    private FriendManager friendManager;
-    @Resource
-    private UserManager userManager;
-    @Resource
-    private DocumentManager documentManager;
+
+    private final FriendManager friendManager;
+    private final UserManager userManager;
+    private final DocumentManager documentManager;
+
+    public FriendController(FriendManager friendManager, UserManager userManager, DocumentManager documentManager) {
+        this.friendManager = friendManager;
+        this.userManager = userManager;
+        this.documentManager = documentManager;
+    }
 
     @PostMapping("/invite_link")
     @Operation(summary = "生成邀请链接", description = "生成好友邀请链接与签名token")
@@ -108,6 +111,14 @@ public class FriendController {
 
         FriendManager.ApplyDecideResult result = this.friendManager.decideApply(userId, applyId, action);
         return Result.success(new ApplyDecideResp(result.state().name()));
+    }
+
+    @PostMapping("/study_nudge")
+    @Operation(summary = "问他学了么", description = "向好友发送学习提醒通知")
+    public Result<Void> studyNudge(@Valid @RequestBody StudyNudgeReq req) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        this.friendManager.sendStudyNudge(userId, req.getFriendUserId());
+        return Result.success(null);
     }
 
     @PostMapping("/list")
