@@ -6,11 +6,15 @@ import com.yiread.biz.notification.biz.NotificationManager;
 import com.yiread.infra.notify.SseEmitterRegistry;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/notification")
@@ -30,6 +34,27 @@ public class NotificationController {
     public SseEmitter subscribe() {
         String userId = RequestInfo.getUserIdOrThrow();
         return this.sseEmitterRegistry.register(userId);
+    }
+
+    @PostMapping(value = "/mark_read", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "单条标记已读")
+    public Result<Void> markRead(@Valid @RequestBody MarkReadReq req) {
+        this.notificationManager.markAsRead(RequestInfo.getUserIdOrThrow(), req.getNotificationId());
+        return Result.success(null);
+    }
+
+    @PostMapping("/mark_all_read")
+    @Operation(summary = "全部标记已读")
+    public Result<Void> markAllRead() {
+        this.notificationManager.markAllAsRead(RequestInfo.getUserIdOrThrow());
+        return Result.success(null);
+    }
+
+    @PostMapping("/unread_count")
+    @Operation(summary = "未读通知数量")
+    public Result<Map<String, Long>> unreadCount() {
+        long count = this.notificationManager.countUnread(RequestInfo.getUserIdOrThrow());
+        return Result.success(Map.of("count", count));
     }
 
     @PostMapping("/inbox")

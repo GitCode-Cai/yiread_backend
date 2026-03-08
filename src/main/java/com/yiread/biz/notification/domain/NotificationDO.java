@@ -40,19 +40,4 @@ public class NotificationDO {
     @Column(name = "time_modified", nullable = false)
     private Instant timeModified;
 
-    @PrePersist
-    public void prePersist() {
-        Instant now = Instant.now();
-        if (this.timeCreated == null) {
-            this.timeCreated = now;
-        }
-        if (this.timeModified == null) {
-            this.timeModified = now;
-        }
-    }
-
-    @PreUpdate
-    public void preUpdate() {
-        this.timeModified = Instant.now();
-    }
 }

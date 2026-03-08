@@ -1,6 +1,8 @@
 package com.yiread.biz.notification.biz;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.yiread.base.err.ErrCodes;
+import com.yiread.base.err.YiReadException;
 import com.yiread.base.result.IdObfuscateUtils;
 import com.yiread.biz.friend.dao.FriendApplyDAO;
 import com.yiread.biz.friend.domain.FriendApplyDO;
@@ -78,6 +80,25 @@ public class NotificationManager {
                 fromUser == null ? "" : fromUser.getNick(),
                 fromUser == null ? null : fromUser.getAvatar()
         ));
+    }
+
+    /** 查询未读数 */
+    public long countUnread(String userId) {
+        return this.notificationDAO.countByToUserIdAndReadFalse(userId);
+    }
+
+    /** 一键全部已读 */
+    public void markAllAsRead(String userId) {
+        this.notificationDAO.markAllAsRead(userId);
+    }
+
+    /** 单条已读；通知不存在或不属于该用户时抛 ILLEGAL_ARGUMENT */
+    public void markAsRead(String userId, String notificationIdStr) {
+        long id = IdObfuscateUtils.parseNotificationId(notificationIdStr);
+        int updated = this.notificationDAO.markOneAsRead(id, userId);
+        if (updated == 0) {
+            throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "invalid notificationId: " + notificationIdStr);
+        }
     }
 
     /**
