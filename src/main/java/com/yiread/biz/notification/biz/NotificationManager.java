@@ -63,6 +63,28 @@ public class NotificationManager {
     }
 
     /**
+     * 通知好友申请发送方：对方已通过了你的好友申请
+     */
+    public void sendFriendApplyAcceptedNotification(String toUserId, String fromUserId, FriendApplyDO apply) {
+        // 落库
+        NotificationDO notification = new NotificationDO();
+        notification.setToUserId(toUserId);
+        notification.setFromUserId(fromUserId);
+        notification.setType(NotificationType.FRIEND_APPLY_ACCEPTED);
+        notification.setRefId(apply.getId());
+        this.notificationDAO.save(notification);
+
+        // SSE 推送
+        UserDO fromUser = this.userDAO.findById(fromUserId).orElse(null);
+        this.sseEmitterRegistry.send(toUserId, "friend_apply_accepted", new FriendApplyAcceptedEvent(
+                IdObfuscateUtils.obfuscateFriendApplyId(apply.getId()),
+                fromUserId,
+                fromUser == null ? "" : fromUser.getNick(),
+                fromUser == null ? null : fromUser.getAvatar()
+        ));
+    }
+
+    /**
      * 落库学了么通知 + SSE 推送
      */
     public void sendStudyNudgeNotification(String toUserId, String fromUserId) {
@@ -115,9 +137,11 @@ public class NotificationManager {
         Map<String, UserDO> userMap = this.userDAO.findAllByIdIn(fromUserIds).stream()
                 .collect(Collectors.toMap(UserDO::getId, u -> u));
 
-        // 批量查询 FRIEND_APPLY 关联申请状态
+        // 批量查询 FRIEND_APPLY / FRIEND_APPLY_ACCEPTED 关联申请状态
         List<Long> applyRefIds = notifications.stream()
-                .filter(n -> n.getType() == NotificationType.FRIEND_APPLY && n.getRefId() != null)
+                .filter(n -> (n.getType() == NotificationType.FRIEND_APPLY
+                           || n.getType() == NotificationType.FRIEND_APPLY_ACCEPTED)
+                        && n.getRefId() != null)
                 .map(NotificationDO::getRefId)
                 .distinct()
                 .toList();
@@ -135,7 +159,9 @@ public class NotificationManager {
             // 如果是好友申请类型，额外获取申请状态
             String applyId = null;
             String applyStatus = null;
-            if (n.getType() == NotificationType.FRIEND_APPLY && n.getRefId() != null) {
+            if ((n.getType() == NotificationType.FRIEND_APPLY
+                    || n.getType() == NotificationType.FRIEND_APPLY_ACCEPTED)
+                    && n.getRefId() != null) {
                 FriendApplyDO apply = applyMap.get(n.getRefId());
                 if (apply != null) {
                     applyId = IdObfuscateUtils.obfuscateFriendApplyId(apply.getId());
@@ -184,6 +210,14 @@ public class NotificationManager {
     }
 
     public record StudyNudgeEvent(
+            @JsonProperty("from_user_id") String fromUserId,
+            @JsonProperty("from_user_nick") String fromUserNick,
+            @JsonProperty("from_user_avatar") String fromUserAvatar
+    ) {
+    }
+
+    public record FriendApplyAcceptedEvent(
+            @JsonProperty("apply_id") String applyId,
             @JsonProperty("from_user_id") String fromUserId,
             @JsonProperty("from_user_nick") String fromUserNick,
             @JsonProperty("from_user_avatar") String fromUserAvatar

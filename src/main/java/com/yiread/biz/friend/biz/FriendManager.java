@@ -225,6 +225,14 @@ public class FriendManager {
         apply.setStatus(FriendApplyStatus.ACCEPTED);
         apply.setTimeDecided(LocalDateTime.now());
         this.friendApplyDAO.save(apply);
+
+        // 通知申请发送方：对方已通过了你的好友申请
+        this.notificationManager.sendFriendApplyAcceptedNotification(
+                apply.getFromUserId(),
+                apply.getToUserId(),
+                apply
+        );
+
         return new ApplyDecideResult(ApplyDecideState.ACCEPTED);
     }
 
