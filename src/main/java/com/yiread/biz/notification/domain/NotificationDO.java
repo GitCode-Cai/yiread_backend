@@ -2,6 +2,8 @@ package com.yiread.biz.notification.domain;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 import java.time.Instant;
 
@@ -34,10 +36,12 @@ public class NotificationDO {
     @Column(name = "is_read", nullable = false)
     private boolean read = false;
 
-    @Column(name = "time_created", nullable = false)
+    @Column(name = "time_created", insertable = false, updatable = false)
+    @Generated(event = EventType.INSERT)
     private Instant timeCreated;
 
-    @Column(name = "time_modified", nullable = false)
+    @Column(name = "time_modified", insertable = false, updatable = false)
+    @Generated(event = {EventType.INSERT, EventType.UPDATE})
     private Instant timeModified;
 
 }
