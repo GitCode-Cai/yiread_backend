@@ -20,6 +20,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -150,7 +151,7 @@ public class FriendManager {
             UserDO fromUser = this.userDAO.findById(apply.getFromUserId()).orElse(null);
             String nick = fromUser == null ? "" : fromUser.getNick();
             String avatar = fromUser == null ? null : fromUser.getAvatar();
-            receivedItems.add(new ApplyInboxItem(apply.getId(), apply.getFromUserId(), nick, avatar, apply.getRemark(), apply.getStatus(), apply.getTimeCreated()));
+            receivedItems.add(new ApplyInboxItem(apply.getId(), apply.getFromUserId(), nick, avatar, apply.getRemark(), apply.getStatus(), toInstant(apply.getTimeCreated())));
         }
         // 发出的申请
         List<FriendApplyDO> sent = this.friendApplyDAO.findAllByFromUserIdOrderByIdDesc(userId);
@@ -159,7 +160,7 @@ public class FriendManager {
             UserDO toUser = this.userDAO.findById(apply.getToUserId()).orElse(null);
             String nick = toUser == null ? "" : toUser.getNick();
             String avatar = toUser == null ? null : toUser.getAvatar();
-            sentItems.add(new ApplySentItem(apply.getId(), apply.getToUserId(), nick, avatar, apply.getRemark(), apply.getStatus(), apply.getTimeCreated()));
+            sentItems.add(new ApplySentItem(apply.getId(), apply.getToUserId(), nick, avatar, apply.getRemark(), apply.getStatus(), toInstant(apply.getTimeCreated())));
         }
         return new ApplyListResult(receivedItems, sentItems);
     }
@@ -379,6 +380,10 @@ public class FriendManager {
             String userAId,
             String userBId
     ) {
+    }
+
+    private static Instant toInstant(LocalDateTime ldt) {
+        return ldt == null ? null : ldt.atZone(ZoneId.systemDefault()).toInstant();
     }
 
 }
