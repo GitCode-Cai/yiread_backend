@@ -5,7 +5,7 @@ import lombok.Data;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Data
 @Entity
@@ -38,10 +38,10 @@ public class NotificationDO {
 
     @Column(name = "time_created", insertable = false, updatable = false)
     @Generated(event = EventType.INSERT)
-    private Instant timeCreated;
+    private LocalDateTime timeCreated;
 
     @Column(name = "time_modified", insertable = false, updatable = false)
     @Generated(event = {EventType.INSERT, EventType.UPDATE})
-    private Instant timeModified;
+    private LocalDateTime timeModified;
 
 }

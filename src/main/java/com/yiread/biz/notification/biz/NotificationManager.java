@@ -14,6 +14,7 @@ import com.yiread.biz.user.domain.UserDO;
 import com.yiread.infra.notify.SseEmitterRegistry;
 import org.springframework.stereotype.Component;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -176,7 +177,7 @@ public class NotificationManager {
                     fromUserNick,
                     fromUserAvatar,
                     n.isRead(),
-                    n.getTimeCreated() == null ? 0 : n.getTimeCreated().toEpochMilli(),
+                    n.getTimeCreated() == null ? 0 : n.getTimeCreated().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                     applyId,
                     applyStatus
             ));
