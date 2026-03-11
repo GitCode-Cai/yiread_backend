@@ -38,7 +38,8 @@ public class DocumentController {
                                         EnumInt.valueOf(DocumentStatus.class, d.getStatus()).name(),
                                         d.getTitle(),
                                         d.getCoverUrl(),
-                                        d.getDocUrl()
+                                        d.getDocUrl(),
+                                        this.documentManager.getPdfUrlByUserDoc(d)
                                 ))
                         .toList()
         ));
@@ -84,7 +85,8 @@ public class DocumentController {
                 EnumInt.valueOf(DocumentStatus.class, userDoc.getStatus()).name(),
                 userDoc.getTitle(),
                 userDoc.getCoverUrl(),
-                userDoc.getDocUrl()));
+                userDoc.getDocUrl(),
+                this.documentManager.getPdfUrlByUserDoc(userDoc)));
     }
 
     @PostMapping("/rename")

@@ -124,6 +124,16 @@ public class DocumentManager {
         return this.userDocumentDAO.findAllByUserIdAndStatusNotOrderByTimeCreatedDesc(userId, DocumentStatus.DELETED.intValue());
     }
 
+    /**
+     * 根据 UserDocument 获取原始 PDF 的直接访问 URL（供 EmbedPDF 客户端渲染使用）
+     */
+    public String getPdfUrlByUserDoc(UserDocumentDO userDoc) {
+        GlobalDocumentDO globalDoc = this.globalDocumentDAO.findById(userDoc.getGlobalDocId()).orElse(null);
+        if (globalDoc == null || globalDoc.getHash() == null) return null;
+        String storagePath = DIR_DOC + "/" + globalDoc.getHash() + ".pdf";
+        return this.storageProxy.buildFileDownloadUrl(storagePath);
+    }
+
     public GlobalDocumentDO getGlobalDocumentOrThrow(String userId, long userDocId) {
         UserDocumentDO userDoc = this.getUserDocumentOrThrow(userId, userDocId);
         long globalDocId = userDoc.getGlobalDocId();
