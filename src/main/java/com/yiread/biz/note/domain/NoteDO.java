@@ -1,6 +1,5 @@
 package com.yiread.biz.note.domain;
 
-import com.alibaba.fastjson.JSONObject;
 import com.yiread.base.infra.domain.CommonStatus;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -32,14 +31,7 @@ public class NoteDO {
     @Column(nullable = false)
     private String userId;
     @Column(nullable = false)
-    private long userDocId;
-
-    @Column(nullable = false)
-    private String anchorId;
-    @Column(nullable = false)
-    private JSONObject anchor;
-    @Column(nullable = false)
+    private long annotationId;
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
-    @Column
-    private String color;
 }

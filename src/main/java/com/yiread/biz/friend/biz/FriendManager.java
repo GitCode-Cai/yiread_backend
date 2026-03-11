@@ -183,6 +183,16 @@ public class FriendManager {
     }
 
     /**
+     * 获取好友 userId 列表
+     */
+    public List<String> getFriendUserIds(String userId) {
+        List<FriendRelationDO> relations = this.friendRelationDAO.findAllByUserAIdOrUserBIdOrderByIdDesc(userId, userId);
+        return relations.stream()
+                .map(r -> Objects.equals(r.getUserAId(), userId) ? r.getUserBId() : r.getUserAId())
+                .toList();
+    }
+
+    /**
      * 列出好友列表
      */
     public List<FriendListItem> listFriends(String userId) {

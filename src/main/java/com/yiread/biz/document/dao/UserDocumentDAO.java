@@ -18,6 +18,8 @@ public interface UserDocumentDAO extends CrudRepository<UserDocumentDO, Long> {
 
     List<UserDocumentDO> findAllByUserIdInAndStatusNot(Collection<String> userIds, int status);
 
+    List<UserDocumentDO> findAllByGlobalDocIdAndUserIdIn(long globalDocId, Collection<String> userIds);
+
     @Modifying
     @Transactional
     @Query("update UserDocumentDO u set u.status = :status where u.globalDocId = :globalDocId and u.status != -1")

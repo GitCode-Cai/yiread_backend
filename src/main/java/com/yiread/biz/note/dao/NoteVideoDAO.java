@@ -11,5 +11,7 @@ public interface NoteVideoDAO extends Repository<NoteVideoDO, Long> {
 
     void deleteAllByNoteId(long noteId);
 
+    void deleteAllByNoteIdIn(List<Long> noteIds);
+
     void save(NoteVideoDO noteVideo);
 }

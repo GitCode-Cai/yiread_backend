@@ -8,6 +8,7 @@ public class IdObfuscateUtils {
     private static final int ID_LENGTH = 10;
     private static final Hashids CONVERSATION_ID_HASHER = new Hashids("conversationId", ID_LENGTH);
     private static final Hashids USER_DOC_ID_HASHER = new Hashids("uDocId", ID_LENGTH);
+    private static final Hashids ANNOTATION_ID_HASHER = new Hashids("annotationId", ID_LENGTH);
     private static final Hashids NOTE_ID_HASHER = new Hashids("noteId", ID_LENGTH);
     private static final Hashids MESSAGE_ID_HASHER = new Hashids("messageId", ID_LENGTH);
     private static final Hashids VIDEO_ID_HASHER = new Hashids("videoId", ID_LENGTH);
@@ -48,6 +49,18 @@ public class IdObfuscateUtils {
 
     public static String obfuscateNoteId(long noteId) {
         return obfuscate(noteId, NOTE_ID_HASHER);
+    }
+
+    public static long parseAnnotationId(String annotationIdStr) {
+        try {
+            return parse(annotationIdStr, ANNOTATION_ID_HASHER);
+        } catch (Exception ex) {
+            throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "invalid annotationId: " + annotationIdStr);
+        }
+    }
+
+    public static String obfuscateAnnotationId(long annotationId) {
+        return obfuscate(annotationId, ANNOTATION_ID_HASHER);
     }
 
     public static long parseMessageId(String messageIdStr) {

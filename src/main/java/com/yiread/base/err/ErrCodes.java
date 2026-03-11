@@ -27,6 +27,9 @@ public enum ErrCodes implements ErrCode {
     MESSAGE_NOT_FOUND("消息 %s 不存在"),
     MESSAGE_ROLE_MISMATCH("消息 %s 的角色不匹配 %s"),
 
+    ANNOTATION_NOT_EXIST("标注 %s 不存在"),
+    ANNOTATION_UID_MISMATCH("标注 %s 的用户 id 不匹配。期望 %s 实际 %s"),
+
     NOTE_NOT_EXIST("便签 %s 不存在"),
     NOTE_UID_MISMATCH("便签 %s 的用户 id 不匹配。期望 %s 实际 %s"),
     NOTE_IMAGE_UPLOAD_FAIL("便签图片上传 %s 失败"),
