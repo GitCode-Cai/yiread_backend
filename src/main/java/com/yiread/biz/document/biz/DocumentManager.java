@@ -87,6 +87,7 @@ public class DocumentManager {
     private final AiProxy aiProxy;
     private final VectorStore vectorStore;
     private final FastVectorIndexer fastVectorIndexer;
+    private final PdfParagraphService pdfParagraphService;
     private final Pdf2HtmlProxy pdf2HtmlProxy;
     private final DocumentParseWorkerIdProvider workerIdProvider;
     private final ZoneId appTimeZone;
@@ -96,13 +97,14 @@ public class DocumentManager {
     @Value("${doc.parse.failed.user-doc-retain-hours:24}")
     private int parseFailedUserDocRetainHours;
 
-    public DocumentManager(GlobalDocumentDAO globalDocumentDAO, UserDocumentDAO userDocumentDAO, StorageProxy storageProxy, AiProxy aiProxy, VectorStore vectorStore, FastVectorIndexer fastVectorIndexer, Pdf2HtmlProxy pdf2HtmlProxy, DocumentParseWorkerIdProvider workerIdProvider, @Value("${app.timezone}") ZoneId appTimeZone) {
+    public DocumentManager(GlobalDocumentDAO globalDocumentDAO, UserDocumentDAO userDocumentDAO, StorageProxy storageProxy, AiProxy aiProxy, VectorStore vectorStore, FastVectorIndexer fastVectorIndexer, PdfParagraphService pdfParagraphService, Pdf2HtmlProxy pdf2HtmlProxy, DocumentParseWorkerIdProvider workerIdProvider, @Value("${app.timezone}") ZoneId appTimeZone) {
         this.globalDocumentDAO = globalDocumentDAO;
         this.userDocumentDAO = userDocumentDAO;
         this.storageProxy = storageProxy;
         this.aiProxy = aiProxy;
         this.vectorStore = vectorStore;
         this.fastVectorIndexer = fastVectorIndexer;
+        this.pdfParagraphService = pdfParagraphService;
         this.pdf2HtmlProxy = pdf2HtmlProxy;
         this.workerIdProvider = workerIdProvider;
         this.appTimeZone = appTimeZone;
@@ -365,7 +367,8 @@ public class DocumentManager {
                     () -> this.saveHtml(globalDoc, pdfFilePath),
                     () -> this.saveCover(globalDoc, pdfFilePath),
                     () -> this.saveSummary(globalDoc, pdfFilePath),
-                    () -> this.saveRAG(globalDoc, pdfFilePath)
+                    () -> this.saveRAG(globalDoc, pdfFilePath),
+                    () -> this.saveParagraphs(globalDoc, pdfFilePath)
             ));
             for (var future : futures) {
                 future.get();
@@ -852,6 +855,18 @@ public class DocumentManager {
                 indexResult == null ? -1 : indexResult.elapsedMs(),
                 indexResult == null ? 0 : indexResult.successCount(),
                 indexResult == null ? chunkDocs.size() : indexResult.failedChunkIds().size());
+        return null;
+    }
+
+    private Void saveParagraphs(GlobalDocumentDO globalDoc, Path pdfFilePath) {
+        long t = System.currentTimeMillis();
+        try {
+            this.pdfParagraphService.refreshParagraphs(globalDoc.getId(), pdfFilePath);
+            log.info("gDoc [{}]({}) paragraph extraction done. {}ms", globalDoc.getId(), globalDoc.getHash(), System.currentTimeMillis() - t);
+        } catch (Exception ex) {
+            log.warn("gDoc [{}]({}) paragraph extraction failed, annotation aggregate will degrade. reason={}",
+                    globalDoc.getId(), globalDoc.getHash(), ex.toString(), ex);
+        }
         return null;
     }
 

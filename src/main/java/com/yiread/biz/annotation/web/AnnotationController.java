@@ -3,6 +3,7 @@ package com.yiread.biz.annotation.web;
 import com.yiread.base.result.IdObfuscateUtils;
 import com.yiread.base.result.Result;
 import com.yiread.base.web.RequestInfo;
+import com.yiread.biz.annotation.biz.AnnotationAggregateService;
 import com.yiread.biz.annotation.biz.AnnotationManager;
 import com.yiread.biz.annotation.domain.AnnotationType;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,6 +21,7 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class AnnotationController {
     private final AnnotationManager annotationManager;
+    private final AnnotationAggregateService annotationAggregateService;
 
     @PostMapping(value = "/create", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "创建标注", description = "创建文档标注")
@@ -80,6 +82,14 @@ public class AnnotationController {
         String userId = RequestInfo.getUserIdOrThrow();
         long userDocId = IdObfuscateUtils.parseUserDocId(docId);
         return Result.success(this.annotationManager.loadAnnotationList(userId, userDocId));
+    }
+
+    @GetMapping("/aggregate")
+    @Operation(summary = "按段落聚合标注", description = "优先按文档段落聚合标注，段落缺失时降级为按页聚合")
+    public Result<AnnotationAggregateResp> aggregate(@RequestParam("docId") String docId) {
+        String userId = RequestInfo.getUserIdOrThrow();
+        long userDocId = IdObfuscateUtils.parseUserDocId(docId);
+        return Result.success(this.annotationAggregateService.aggregate(userId, userDocId));
     }
 
     private static AnnotationType parseAnnotationType(String type) {

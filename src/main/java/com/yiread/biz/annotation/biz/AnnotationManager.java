@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -106,19 +107,31 @@ public class AnnotationManager {
     public AnnotationListResp loadAnnotationList(String userId, long userDocId) {
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
 
-        List<AnnotationDO> annotations = this.annotationDAO.findAllByUserDocIdAndStatusOrderByIdDesc(userDocId, CommonStatus.NORMAL);
+        List<AnnotationDO> annotations = this.loadAnnotations(userDocId, CommonStatus.NORMAL);
         if (annotations.isEmpty()) {
             return new AnnotationListResp(Collections.emptyList());
         }
 
+        return new AnnotationListResp(new java.util.ArrayList<>(this.loadAnnotationVOMap(annotations).values()));
+    }
+
+    public List<AnnotationDO> loadAnnotations(long userDocId, CommonStatus status) {
+        return this.annotationDAO.findAllByUserDocIdAndStatusOrderByIdDesc(userDocId, status);
+    }
+
+    public Map<Long, AnnotationListResp.AnnotationVO> loadAnnotationVOMap(List<AnnotationDO> annotations) {
+        if (annotations.isEmpty()) {
+            return Map.of();
+        }
         Map<Long, List<NoteDO>> notesByAnnotationId = this.noteManager.loadNotesByAnnotationIds(
                 annotations.stream().map(AnnotationDO::getId).toList());
         Map<Long, List<VideoDO>> noteVideosMap = this.noteManager.loadNoteVideos(
                 notesByAnnotationId.values().stream().flatMap(List::stream).map(NoteDO::getId).toList());
-
-        return new AnnotationListResp(annotations.stream()
-                .map(annotation -> toAnnotationVO(annotation, notesByAnnotationId, noteVideosMap))
-                .toList());
+        Map<Long, AnnotationListResp.AnnotationVO> result = new LinkedHashMap<>();
+        for (AnnotationDO annotation : annotations) {
+            result.put(annotation.getId(), toAnnotationVO(annotation, notesByAnnotationId, noteVideosMap));
+        }
+        return result;
     }
 
     private static AnnotationListResp.AnnotationVO toAnnotationVO(
