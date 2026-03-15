@@ -1,5 +1,6 @@
 package com.yiread.biz.annotation.web;
 
+import com.alibaba.fastjson.JSONObject;
 import com.yiread.base.result.IdObfuscateUtils;
 import com.yiread.base.result.Result;
 import com.yiread.base.web.RequestInfo;
@@ -14,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Locale;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/annotation")
@@ -37,10 +39,10 @@ public class AnnotationController {
                 req.getPageIndex(),
                 req.getColor(),
                 req.getSelectedText(),
-                req.getUnderlineData(),
-                req.getHighlightData(),
-                req.getLineData(),
-                req.getRectangleData()
+                toJsonObject(req.getUnderlineData()),
+                toJsonObject(req.getHighlightData()),
+                toJsonObject(req.getLineData()),
+                toJsonObject(req.getRectangleData())
         );
         return Result.success(new AnnotationCreateResp(IdObfuscateUtils.obfuscateAnnotationId(annotationId)));
     }
@@ -59,10 +61,10 @@ public class AnnotationController {
                 req.getPageIndex(),
                 req.getColor(),
                 req.getSelectedText(),
-                req.getUnderlineData(),
-                req.getHighlightData(),
-                req.getLineData(),
-                req.getRectangleData()
+                toJsonObject(req.getUnderlineData()),
+                toJsonObject(req.getHighlightData()),
+                toJsonObject(req.getLineData()),
+                toJsonObject(req.getRectangleData())
         );
         return Result.success();
     }
@@ -94,5 +96,12 @@ public class AnnotationController {
 
     private static AnnotationType parseAnnotationType(String type) {
         return AnnotationType.valueOf(type.toUpperCase(Locale.ROOT));
+    }
+
+    private static JSONObject toJsonObject(Map<String, Object> data) {
+        if (data == null) {
+            return null;
+        }
+        return new JSONObject(data);
     }
 }
