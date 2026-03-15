@@ -30,6 +30,7 @@ public class AnnotationAggregateService {
     public AnnotationAggregateResp aggregate(String userId, long userDocId) {
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
         GlobalDocumentDO globalDocument = this.documentManager.getGlobalDocumentOrThrow(userId, userDocId);
+        // 获取标注
         List<AnnotationDO> annotations = this.annotationManager.loadAnnotations(userDocId, CommonStatus.NORMAL);
         if (annotations.isEmpty()) {
             return new AnnotationAggregateResp(false, List.of(), List.of());
@@ -37,15 +38,18 @@ public class AnnotationAggregateService {
 
         Map<Long, AnnotationListResp.AnnotationVO> annotationVOMap = this.annotationManager.loadAnnotationVOMap(annotations);
         List<PdfParagraphService.ParagraphView> paragraphs = this.pdfParagraphService.loadParagraphs(globalDocument.getId());
+        // 降级
         boolean degraded = paragraphs.isEmpty();
-
         List<AnnotationAggregateResp.GroupVO> groups = degraded
+                // 按页聚合
                 ? this.aggregateByPage(annotations, annotationVOMap)
+                // 按段落聚合
                 : this.aggregateByParagraph(annotations, annotationVOMap, paragraphs);
         List<AnnotationListResp.AnnotationVO> unmatched = degraded
                 ? List.of()
+                // 收集未匹配标注
                 : this.collectUnmatched(annotations, annotationVOMap, paragraphs);
-
+        // 超过 20% 未聚合输出警告日志
         if (!annotations.isEmpty()) {
             double unmatchedRatio = (double) unmatched.size() / annotations.size();
             if (!degraded && unmatchedRatio > 0.2d) {
