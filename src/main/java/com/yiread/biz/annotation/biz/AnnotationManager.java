@@ -113,9 +113,7 @@ public class AnnotationManager {
     }
 
     public AnnotationListResp loadAnnotationList(String userId, long userDocId) {
-        this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
-
-        List<AnnotationDO> annotations = this.loadAnnotations(userId, userDocId, CommonStatus.NORMAL);
+        List<AnnotationDO> annotations = this.loadSelfAnnotations(userId, userDocId, CommonStatus.NORMAL);
         if (annotations.isEmpty()) {
             return new AnnotationListResp(Collections.emptyList());
         }
@@ -123,7 +121,12 @@ public class AnnotationManager {
         return new AnnotationListResp(new java.util.ArrayList<>(this.loadAnnotationVOMap(annotations).values()));
     }
 
-    public List<AnnotationDO> loadAnnotations(String userId, long userDocId, CommonStatus status) {
+    public List<AnnotationDO> loadSelfAnnotations(String userId, long userDocId, CommonStatus status) {
+        this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
+        return this.annotationDAO.findAllByUserDocIdInAndStatusOrderByIdDesc(List.of(userDocId), status);
+    }
+
+    public List<AnnotationDO> loadVisibleAnnotations(String userId, long userDocId, CommonStatus status) {
         UserDocumentDO selfDoc = this.documentManager.getUserDocumentOrThrow(userId, userDocId);
         Set<Long> visibleUserDocIds = new LinkedHashSet<>();
         visibleUserDocIds.add(selfDoc.getId());

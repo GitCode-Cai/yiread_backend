@@ -87,7 +87,7 @@ public class AnnotationController {
     }
 
     @GetMapping("/aggregate")
-    @Operation(summary = "按段落聚合标注", description = "优先按文档段落聚合标注，段落缺失时降级为按页聚合")
+    @Operation(summary = "按段落聚合标注", description = "返回好友的非空白标注聚合结果，优先按文档段落聚合，段落缺失时降级为按页聚合")
     public Result<AnnotationAggregateResp> aggregate(@RequestParam("docId") String docId) {
         String userId = RequestInfo.getUserIdOrThrow();
         long userDocId = IdObfuscateUtils.parseUserDocId(docId);

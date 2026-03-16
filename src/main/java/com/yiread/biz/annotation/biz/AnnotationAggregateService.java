@@ -40,7 +40,7 @@ public class AnnotationAggregateService {
     public AnnotationAggregateResp aggregate(String userId, long userDocId) {
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
         GlobalDocumentDO globalDocument = this.documentManager.getGlobalDocumentOrThrow(userId, userDocId);
-        List<AnnotationDO> visibleAnnotations = this.annotationManager.loadAnnotations(userId, userDocId, CommonStatus.NORMAL);
+        List<AnnotationDO> visibleAnnotations = this.annotationManager.loadVisibleAnnotations(userId, userDocId, CommonStatus.NORMAL);
         Map<Long, List<NoteDO>> validNotesByAnnotationId = loadValidNotesByAnnotationId(visibleAnnotations);
         List<AnnotationDO> annotations = filterFriendAnnotationsWithNotes(userId, visibleAnnotations, validNotesByAnnotationId);
         if (annotations.isEmpty()) {
