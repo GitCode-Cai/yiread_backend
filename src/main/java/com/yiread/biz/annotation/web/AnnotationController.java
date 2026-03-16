@@ -78,11 +78,11 @@ public class AnnotationController {
         return Result.success();
     }
 
-    @GetMapping("/list")
+    @PostMapping(value = "/list", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "获取标注列表", description = "获取文档下自己的标注")
-    public Result<AnnotationListResp> list(@RequestParam("docId") String docId) {
+    public Result<AnnotationListResp> list(@Valid @RequestBody AnnotationListReq req) {
         String userId = RequestInfo.getUserIdOrThrow();
-        long userDocId = IdObfuscateUtils.parseUserDocId(docId);
+        long userDocId = IdObfuscateUtils.parseUserDocId(req.getDocId());
         return Result.success(this.annotationManager.loadAnnotationList(userId, userDocId));
     }
 

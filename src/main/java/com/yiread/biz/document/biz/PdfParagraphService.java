@@ -1,42 +1,29 @@
 package com.yiread.biz.document.biz;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.TypeReference;
 import com.yiread.biz.document.dao.PdfParagraphDAO;
 import com.yiread.biz.document.domain.PdfParagraphDO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Component
 public class PdfParagraphService {
-    private static final String CACHE_KEY_PREFIX = "paragraph:";
-
     private final PdfParagraphDAO pdfParagraphDAO;
     private final PdfParagraphExtractor pdfParagraphExtractor;
-    private final StringRedisTemplate redisTemplate;
-    private final long cacheTtlSeconds;
 
     public PdfParagraphService(
             PdfParagraphDAO pdfParagraphDAO,
-            PdfParagraphExtractor pdfParagraphExtractor,
-            StringRedisTemplate redisTemplate,
-            @Value("${pdf.paragraph.cache.ttl-seconds:3600}") long cacheTtlSeconds
+            PdfParagraphExtractor pdfParagraphExtractor
     ) {
         this.pdfParagraphDAO = pdfParagraphDAO;
         this.pdfParagraphExtractor = pdfParagraphExtractor;
-        this.redisTemplate = redisTemplate;
-        this.cacheTtlSeconds = cacheTtlSeconds;
     }
 
     public void refreshParagraphs(long globalDocId, Path pdfFile) throws Exception {
@@ -61,45 +48,16 @@ public class PdfParagraphService {
         if (!rows.isEmpty()) {
             this.pdfParagraphDAO.saveAll(rows);
         }
-        this.evictCache(globalDocId);
 
         long pageCount = rows.stream().map(PdfParagraphDO::getPageIndex).distinct().count();
         log.info("gDoc [{}] paragraph extraction done. pages={}, paragraphs={}", globalDocId, pageCount, rows.size());
     }
 
     public List<ParagraphView> loadParagraphs(long globalDocId) {
-        String cached = this.redisTemplate.opsForValue().get(cacheKey(globalDocId));
-        if (cached != null && !cached.isBlank()) {
-            try {
-                List<ParagraphView> views = JSON.parseObject(cached, new TypeReference<List<ParagraphView>>() {});
-                if (views != null) {
-                    return views;
-                }
-            } catch (Exception ex) {
-                log.warn("Failed to deserialize pdf paragraph cache. globalDocId={}, reason={}", globalDocId, ex.toString());
-            }
-        }
-
-        List<ParagraphView> views = this.pdfParagraphDAO.findAllByGlobalDocIdOrderByPageIndexAscParagraphIndexAsc(globalDocId)
+        return this.pdfParagraphDAO.findAllByGlobalDocIdOrderByPageIndexAscParagraphIndexAsc(globalDocId)
                 .stream()
                 .map(ParagraphView::from)
                 .toList();
-        if (!views.isEmpty()) {
-            try {
-                this.redisTemplate.opsForValue().set(cacheKey(globalDocId), JSON.toJSONString(views), this.cacheTtlSeconds, TimeUnit.SECONDS);
-            } catch (Exception ex) {
-                log.warn("Failed to serialize pdf paragraph cache. globalDocId={}, reason={}", globalDocId, ex.toString());
-            }
-        }
-        return views;
-    }
-
-    public void evictCache(long globalDocId) {
-        this.redisTemplate.delete(cacheKey(globalDocId));
-    }
-
-    private static String cacheKey(long globalDocId) {
-        return CACHE_KEY_PREFIX + globalDocId;
     }
 
     @Data
