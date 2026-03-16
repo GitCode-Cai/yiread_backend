@@ -13,5 +13,5 @@ public interface PdfParagraphDAO extends CrudRepository<PdfParagraphDO, Long> {
 
     @Modifying
     @Transactional
-    int deleteAllByGlobalDocId(long globalDocId);
+    void deleteAllByGlobalDocId(long globalDocId);
 }

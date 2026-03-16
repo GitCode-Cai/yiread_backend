@@ -12,11 +12,7 @@ public interface AnnotationDAO extends Repository<AnnotationDO, Long> {
 
     Optional<AnnotationDO> findById(long id);
 
-    List<AnnotationDO> findAllByUserDocIdAndStatusOrderByIdDesc(long userDocId, CommonStatus status);
-
-    List<AnnotationDO> findAllByIdIn(Collection<Long> ids);
-
-    List<AnnotationDO> findAllByUserDocIdInAndStatusAndSelectedTextIsNotNull(Collection<Long> userDocIds, CommonStatus status);
+    List<AnnotationDO> findAllByUserDocIdInAndStatusOrderByIdDesc(Collection<Long> userDocIds, CommonStatus status);
 
     void save(AnnotationDO annotationDO);
 }

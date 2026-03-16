@@ -23,6 +23,8 @@ public class AnnotationListResp {
         private String annotationId;
         @Schema(description = "文档ID（混淆后）")
         private String docId;
+        @Schema(description = "标注归属用户ID")
+        private String ownerUserId;
         @Schema(description = "标注类型")
         private String type;
         @Schema(description = "页码")

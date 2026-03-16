@@ -15,7 +15,7 @@ public class AnnotationAggregateResp {
     @Schema(description = "聚合结果")
     private List<GroupVO> groups;
     @Schema(description = "未匹配到段落的标注")
-    private List<AnnotationListResp.AnnotationVO> unmatched;
+    private List<AnnotationVO> unmatched;
 
     @Data
     @AllArgsConstructor
@@ -35,9 +35,21 @@ public class AnnotationAggregateResp {
         private Double x2;
         @Schema(description = "段落右下角 y")
         private Double y2;
-        @Schema(description = "段落文本，降级场景为空")
-        private String textContent;
         @Schema(description = "归属到该段落或页的标注列表")
-        private List<AnnotationListResp.AnnotationVO> annotations;
+        private List<AnnotationVO> annotations;
+    }
+
+    @Data
+    @AllArgsConstructor
+    @Schema(name = "AnnotationAggregateAnnotationVO", description = "聚合接口返回的轻量标注信息")
+    public static class AnnotationVO {
+        @Schema(description = "标注类型")
+        private String type;
+        @Schema(description = "标注归属用户昵称")
+        private String nick;
+        @Schema(description = "标注归属用户头像")
+        private String avatar;
+        @Schema(description = "标注下的便签列表")
+        private List<AnnotationListResp.NoteVO> notes;
     }
 }

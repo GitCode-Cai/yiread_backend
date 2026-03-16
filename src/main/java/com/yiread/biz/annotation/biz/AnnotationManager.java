@@ -10,6 +10,10 @@ import com.yiread.biz.annotation.domain.AnnotationDO;
 import com.yiread.biz.annotation.domain.AnnotationType;
 import com.yiread.biz.annotation.web.AnnotationListResp;
 import com.yiread.biz.document.biz.DocumentManager;
+import com.yiread.biz.document.dao.UserDocumentDAO;
+import com.yiread.biz.document.domain.DocumentStatus;
+import com.yiread.biz.document.domain.UserDocumentDO;
+import com.yiread.biz.friend.biz.FriendManager;
 import com.yiread.biz.note.biz.NoteManager;
 import com.yiread.biz.note.domain.NoteDO;
 import com.yiread.biz.note.web.NoteVideoVO;
@@ -19,16 +23,20 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
 public class AnnotationManager {
     private final AnnotationDAO annotationDAO;
     private final DocumentManager documentManager;
+    private final UserDocumentDAO userDocumentDAO;
+    private final FriendManager friendManager;
     private final NoteManager noteManager;
 
     public AnnotationDO getAnnotationOrThrow(String userId, long annotationId) {
@@ -107,7 +115,7 @@ public class AnnotationManager {
     public AnnotationListResp loadAnnotationList(String userId, long userDocId) {
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
 
-        List<AnnotationDO> annotations = this.loadAnnotations(userDocId, CommonStatus.NORMAL);
+        List<AnnotationDO> annotations = this.loadAnnotations(userId, userDocId, CommonStatus.NORMAL);
         if (annotations.isEmpty()) {
             return new AnnotationListResp(Collections.emptyList());
         }
@@ -115,8 +123,21 @@ public class AnnotationManager {
         return new AnnotationListResp(new java.util.ArrayList<>(this.loadAnnotationVOMap(annotations).values()));
     }
 
-    public List<AnnotationDO> loadAnnotations(long userDocId, CommonStatus status) {
-        return this.annotationDAO.findAllByUserDocIdAndStatusOrderByIdDesc(userDocId, status);
+    public List<AnnotationDO> loadAnnotations(String userId, long userDocId, CommonStatus status) {
+        UserDocumentDO selfDoc = this.documentManager.getUserDocumentOrThrow(userId, userDocId);
+        Set<Long> visibleUserDocIds = new LinkedHashSet<>();
+        visibleUserDocIds.add(selfDoc.getId());
+
+        List<String> friendUserIds = this.friendManager.getFriendUserIds(userId);
+        if (!friendUserIds.isEmpty()) {
+            List<UserDocumentDO> friendDocs = this.userDocumentDAO.findAllByGlobalDocIdAndUserIdInAndStatusNot(
+                    selfDoc.getGlobalDocId(), friendUserIds, DocumentStatus.DELETED.intValue());
+            friendDocs.stream()
+                    .map(UserDocumentDO::getId)
+                    .forEach(visibleUserDocIds::add);
+        }
+
+        return this.annotationDAO.findAllByUserDocIdInAndStatusOrderByIdDesc(visibleUserDocIds, status);
     }
 
     public Map<Long, AnnotationListResp.AnnotationVO> loadAnnotationVOMap(List<AnnotationDO> annotations) {
@@ -147,6 +168,7 @@ public class AnnotationManager {
         return new AnnotationListResp.AnnotationVO(
                 IdObfuscateUtils.obfuscateAnnotationId(annotation.getId()),
                 IdObfuscateUtils.obfuscateUserDocId(annotation.getUserDocId()),
+                annotation.getUserId(),
                 toApiType(annotation.getType()),
                 annotation.getPageIndex(),
                 annotation.getColor(),

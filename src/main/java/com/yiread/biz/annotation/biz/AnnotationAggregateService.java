@@ -1,12 +1,19 @@
 package com.yiread.biz.annotation.biz;
 
 import com.yiread.base.infra.domain.CommonStatus;
+import com.yiread.base.result.IdObfuscateUtils;
 import com.yiread.biz.annotation.domain.AnnotationDO;
 import com.yiread.biz.annotation.web.AnnotationAggregateResp;
 import com.yiread.biz.annotation.web.AnnotationListResp;
 import com.yiread.biz.document.biz.DocumentManager;
 import com.yiread.biz.document.biz.PdfParagraphService;
 import com.yiread.biz.document.domain.GlobalDocumentDO;
+import com.yiread.biz.note.biz.NoteManager;
+import com.yiread.biz.note.domain.NoteDO;
+import com.yiread.biz.note.web.NoteVideoVO;
+import com.yiread.biz.user.dao.UserDAO;
+import com.yiread.biz.user.domain.UserDO;
+import com.yiread.biz.video.domain.VideoDO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -17,6 +24,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Slf4j
 @Component
@@ -26,17 +34,21 @@ public class AnnotationAggregateService {
     private final DocumentManager documentManager;
     private final PdfParagraphService pdfParagraphService;
     private final AnnotationGeometryResolver annotationGeometryResolver;
+    private final NoteManager noteManager;
+    private final UserDAO userDAO;
 
     public AnnotationAggregateResp aggregate(String userId, long userDocId) {
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
         GlobalDocumentDO globalDocument = this.documentManager.getGlobalDocumentOrThrow(userId, userDocId);
-        // 获取标注
-        List<AnnotationDO> annotations = this.annotationManager.loadAnnotations(userDocId, CommonStatus.NORMAL);
+        List<AnnotationDO> visibleAnnotations = this.annotationManager.loadAnnotations(userId, userDocId, CommonStatus.NORMAL);
+        Map<Long, List<NoteDO>> validNotesByAnnotationId = loadValidNotesByAnnotationId(visibleAnnotations);
+        List<AnnotationDO> annotations = filterFriendAnnotationsWithNotes(userId, visibleAnnotations, validNotesByAnnotationId);
         if (annotations.isEmpty()) {
             return new AnnotationAggregateResp(false, List.of(), List.of());
         }
 
-        Map<Long, AnnotationListResp.AnnotationVO> annotationVOMap = this.annotationManager.loadAnnotationVOMap(annotations);
+        Map<Long, AnnotationAggregateResp.AnnotationVO> annotationVOMap =
+                buildAggregateAnnotationVOMap(annotations, validNotesByAnnotationId);
         List<PdfParagraphService.ParagraphView> paragraphs = this.pdfParagraphService.loadParagraphs(globalDocument.getId());
         // 降级
         boolean degraded = paragraphs.isEmpty();
@@ -45,7 +57,7 @@ public class AnnotationAggregateService {
                 ? this.aggregateByPage(annotations, annotationVOMap)
                 // 按段落聚合
                 : this.aggregateByParagraph(annotations, annotationVOMap, paragraphs);
-        List<AnnotationListResp.AnnotationVO> unmatched = degraded
+        List<AnnotationAggregateResp.AnnotationVO> unmatched = degraded
                 ? List.of()
                 // 收集未匹配标注
                 : this.collectUnmatched(annotations, annotationVOMap, paragraphs);
@@ -65,7 +77,7 @@ public class AnnotationAggregateService {
 
     private List<AnnotationAggregateResp.GroupVO> aggregateByParagraph(
             List<AnnotationDO> annotations,
-            Map<Long, AnnotationListResp.AnnotationVO> annotationVOMap,
+            Map<Long, AnnotationAggregateResp.AnnotationVO> annotationVOMap,
             List<PdfParagraphService.ParagraphView> paragraphs
     ) {
         Map<Long, AnnotationAggregateResp.GroupVO> groups = new LinkedHashMap<>();
@@ -107,7 +119,6 @@ public class AnnotationAggregateService {
                         bestParagraph.getY1(),
                         bestParagraph.getX2(),
                         bestParagraph.getY2(),
-                        bestParagraph.getTextContent(),
                         new ArrayList<>()
                 );
                 groups.put(bestParagraph.getId(), group);
@@ -124,9 +135,9 @@ public class AnnotationAggregateService {
 
     private List<AnnotationAggregateResp.GroupVO> aggregateByPage(
             List<AnnotationDO> annotations,
-            Map<Long, AnnotationListResp.AnnotationVO> annotationVOMap
+            Map<Long, AnnotationAggregateResp.AnnotationVO> annotationVOMap
     ) {
-        Map<Integer, List<AnnotationListResp.AnnotationVO>> byPage = new LinkedHashMap<>();
+        Map<Integer, List<AnnotationAggregateResp.AnnotationVO>> byPage = new LinkedHashMap<>();
         for (AnnotationDO annotation : annotations) {
             if (annotation.getPageIndex() == null) {
                 continue;
@@ -145,17 +156,16 @@ public class AnnotationAggregateService {
                         null,
                         null,
                         null,
-                        null,
                         entry.getValue()))
                 .toList();
     }
 
-    private List<AnnotationListResp.AnnotationVO> collectUnmatched(
+    private List<AnnotationAggregateResp.AnnotationVO> collectUnmatched(
             List<AnnotationDO> annotations,
-            Map<Long, AnnotationListResp.AnnotationVO> annotationVOMap,
+            Map<Long, AnnotationAggregateResp.AnnotationVO> annotationVOMap,
             List<PdfParagraphService.ParagraphView> paragraphs
     ) {
-        List<AnnotationListResp.AnnotationVO> unmatched = new ArrayList<>();
+        List<AnnotationAggregateResp.AnnotationVO> unmatched = new ArrayList<>();
         Map<Integer, List<PdfParagraphService.ParagraphView>> paragraphsByPage = new HashMap<>();
         for (PdfParagraphService.ParagraphView paragraph : paragraphs) {
             paragraphsByPage.computeIfAbsent(paragraph.getPageIndex(), key -> new ArrayList<>()).add(paragraph);
@@ -184,5 +194,85 @@ public class AnnotationAggregateService {
             }
         }
         return unmatched;
+    }
+
+    private List<AnnotationDO> filterFriendAnnotationsWithNotes(
+            String userId,
+            List<AnnotationDO> annotations,
+            Map<Long, List<NoteDO>> validNotesByAnnotationId
+    ) {
+        if (annotations.isEmpty()) {
+            return List.of();
+        }
+        if (validNotesByAnnotationId.isEmpty()) {
+            return List.of();
+        }
+        return annotations.stream()
+                .filter(annotation -> !Objects.equals(annotation.getUserId(), userId))
+                .filter(annotation -> validNotesByAnnotationId.containsKey(annotation.getId()))
+                .toList();
+    }
+
+    private Map<Long, AnnotationAggregateResp.AnnotationVO> buildAggregateAnnotationVOMap(
+            List<AnnotationDO> annotations,
+            Map<Long, List<NoteDO>> validNotesByAnnotationId
+    ) {
+        if (annotations.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, UserDO> usersById = this.userDAO.findAllByIdIn(
+                        annotations.stream().map(AnnotationDO::getUserId).distinct().toList())
+                .stream()
+                .collect(java.util.stream.Collectors.toMap(UserDO::getId, user -> user));
+        Map<Long, List<VideoDO>> noteVideosMap = this.noteManager.loadNoteVideos(
+                validNotesByAnnotationId.values().stream().flatMap(List::stream).map(NoteDO::getId).toList());
+        Map<Long, AnnotationAggregateResp.AnnotationVO> result = new LinkedHashMap<>();
+        for (AnnotationDO annotation : annotations) {
+            UserDO owner = usersById.get(annotation.getUserId());
+            List<AnnotationListResp.NoteVO> notes = validNotesByAnnotationId.getOrDefault(annotation.getId(), List.of())
+                    .stream()
+                    .map(note -> toNoteVO(note, noteVideosMap))
+                    .toList();
+            result.put(annotation.getId(), new AnnotationAggregateResp.AnnotationVO(
+                    annotation.getType() == null ? null : annotation.getType().name(),
+                    owner == null ? "" : owner.getNick(),
+                    owner == null ? null : owner.getAvatar(),
+                    notes
+            ));
+        }
+        return result;
+    }
+
+    private Map<Long, List<NoteDO>> loadValidNotesByAnnotationId(List<AnnotationDO> annotations) {
+        Map<Long, List<NoteDO>> notesByAnnotationId = this.noteManager.loadNotesByAnnotationIds(
+                annotations.stream().map(AnnotationDO::getId).toList());
+        if (notesByAnnotationId.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<NoteDO>> result = new LinkedHashMap<>();
+        for (Map.Entry<Long, List<NoteDO>> entry : notesByAnnotationId.entrySet()) {
+            List<NoteDO> validNotes = entry.getValue().stream()
+                    .filter(note -> note.getContent() != null && !note.getContent().trim().isEmpty())
+                    .toList();
+            if (!validNotes.isEmpty()) {
+                result.put(entry.getKey(), validNotes);
+            }
+        }
+        return result;
+    }
+
+    private static AnnotationListResp.NoteVO toNoteVO(NoteDO note, Map<Long, List<VideoDO>> noteVideosMap) {
+        List<NoteVideoVO> videos = noteVideosMap.getOrDefault(note.getId(), List.of()).stream()
+                .map(v -> new NoteVideoVO(
+                        IdObfuscateUtils.obfuscateVideoId(v.getId()),
+                        v.getStatus().name(),
+                        v.getProgress(),
+                        v.getUrl()))
+                .toList();
+        return new AnnotationListResp.NoteVO(
+                IdObfuscateUtils.obfuscateNoteId(note.getId()),
+                note.getContent(),
+                videos
+        );
     }
 }
