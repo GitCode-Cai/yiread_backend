@@ -1,12 +1,8 @@
 package com.yiread.biz.annotation.biz;
 
-import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.yiread.biz.annotation.domain.AnnotationDO;
 import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Component
 public class AnnotationGeometryResolver {
@@ -27,151 +23,69 @@ public class AnnotationGeometryResolver {
         if (data == null) {
             return null;
         }
-
-        List<BoundingBox> boxes = new ArrayList<>();
-        JSONArray rects = firstArray(data, "rects");
-        if (rects != null) {
-            for (Object item : rects) {
-                if (item instanceof JSONObject rect) {
-                    BoundingBox box = this.rectBox(pageIndex, rect);
-                    if (box != null) {
-                        boxes.add(box);
-                    }
-                }
-            }
-        }
-
-        BoundingBox directRect = this.rectBox(pageIndex, data);
-        if (directRect != null) {
-            boxes.add(directRect);
-        }
-
-        BoundingBox directBox = this.directBox(pageIndex, data);
-        if (directBox != null) {
-            boxes.add(directBox);
-        }
-
-        BoundingBox quadBox = this.quadBox(pageIndex, data);
-        if (quadBox != null) {
-            boxes.add(quadBox);
-        }
-
-        return this.merge(boxes);
+        return this.nestedRectBox(pageIndex, data.getJSONObject("rect"));
     }
 
     private BoundingBox resolveLine(Integer pageIndex, JSONObject data) {
         if (data == null) {
             return null;
         }
-        return this.lineBox(pageIndex, data);
+        BoundingBox rect = this.nestedRectBox(pageIndex, data.getJSONObject("rect"));
+        if (rect != null) {
+            return rect;
+        }
+        return this.linePointsBox(pageIndex, data.getJSONObject("linePoints"));
     }
 
     private BoundingBox resolveRectangle(Integer pageIndex, JSONObject data) {
         if (data == null) {
             return null;
         }
-        BoundingBox rect = this.rectBox(pageIndex, data);
-        if (rect != null) {
-            return rect;
-        }
-        return this.directBox(pageIndex, data);
+        return this.nestedRectBox(pageIndex, data.getJSONObject("rect"));
     }
 
-    private BoundingBox merge(List<BoundingBox> boxes) {
-        if (boxes.isEmpty()) {
+    private BoundingBox nestedRectBox(Integer pageIndex, JSONObject rect) {
+        if (rect == null) {
             return null;
         }
-        double x1 = Double.MAX_VALUE;
-        double y1 = Double.MAX_VALUE;
-        double x2 = Double.MIN_VALUE;
-        double y2 = Double.MIN_VALUE;
-        Integer pageIndex = boxes.getFirst().pageIndex();
-        for (BoundingBox box : boxes) {
-            x1 = Math.min(x1, box.x1());
-            y1 = Math.min(y1, box.y1());
-            x2 = Math.max(x2, box.x2());
-            y2 = Math.max(y2, box.y2());
-        }
-        return new BoundingBox(pageIndex, x1, y1, x2, y2);
-    }
-
-    private BoundingBox directBox(Integer pageIndex, JSONObject json) {
-        Double x1 = firstNumber(json, "x1", "left", "minX");
-        Double y1 = firstNumber(json, "y1", "top", "minY");
-        Double x2 = firstNumber(json, "x2", "right", "maxX");
-        Double y2 = firstNumber(json, "y2", "bottom", "maxY");
-        if (x1 != null && y1 != null && x2 != null && y2 != null) {
-            return normalized(pageIndex, x1, y1, x2, y2);
-        }
-        return null;
-    }
-
-    private BoundingBox rectBox(Integer pageIndex, JSONObject json) {
-        Double x = firstNumber(json, "x", "left");
-        Double y = firstNumber(json, "y", "top");
-        Double width = firstNumber(json, "width", "w");
-        Double height = firstNumber(json, "height", "h");
-        if (x != null && y != null && width != null && height != null && width >= 0 && height >= 0) {
-            return normalized(pageIndex, x, y, x + width, y + height);
-        }
-        return null;
-    }
-
-    private BoundingBox lineBox(Integer pageIndex, JSONObject json) {
-        Double x1 = firstNumber(json, "startX", "fromX");
-        Double y1 = firstNumber(json, "startY", "fromY");
-        Double x2 = firstNumber(json, "endX", "toX");
-        Double y2 = firstNumber(json, "endY", "toY");
-        if (x1 != null && y1 != null && x2 != null && y2 != null) {
-            return normalized(pageIndex, x1, y1, x2, y2);
-        }
-        return null;
-    }
-
-    private BoundingBox quadBox(Integer pageIndex, JSONObject json) {
-        JSONArray quadPoints = firstArray(json, "quadPoints", "quads", "points");
-        if (quadPoints == null || quadPoints.size() < 4) {
+        JSONObject origin = rect.getJSONObject("origin");
+        JSONObject size = rect.getJSONObject("size");
+        if (origin == null || size == null) {
             return null;
         }
-        List<Double> numbers = new ArrayList<>();
-        for (Object item : quadPoints) {
-            if (item instanceof Number number) {
-                numbers.add(number.doubleValue());
-            }
-        }
-        if (numbers.size() < 4 || numbers.size() % 2 != 0) {
+        Double x = numberAt(origin, "x");
+        Double y = numberAt(origin, "y");
+        Double width = numberAt(size, "width");
+        Double height = numberAt(size, "height");
+        if (x == null || y == null || width == null || height == null || width < 0 || height < 0) {
             return null;
         }
-
-        double minX = Double.MAX_VALUE;
-        double minY = Double.MAX_VALUE;
-        double maxX = Double.MIN_VALUE;
-        double maxY = Double.MIN_VALUE;
-        for (int i = 0; i < numbers.size(); i += 2) {
-            minX = Math.min(minX, numbers.get(i));
-            minY = Math.min(minY, numbers.get(i + 1));
-            maxX = Math.max(maxX, numbers.get(i));
-            maxY = Math.max(maxY, numbers.get(i + 1));
-        }
-        return normalized(pageIndex, minX, minY, maxX, maxY);
+        return normalized(pageIndex, x, y, x + width, y + height);
     }
 
-    private static Double firstNumber(JSONObject json, String... keys) {
-        for (String key : keys) {
-            Object value = json.get(key);
-            if (value instanceof Number number) {
-                return number.doubleValue();
-            }
+    private BoundingBox linePointsBox(Integer pageIndex, JSONObject linePoints) {
+        if (linePoints == null) {
+            return null;
         }
-        return null;
+        JSONObject start = linePoints.getJSONObject("start");
+        JSONObject end = linePoints.getJSONObject("end");
+        if (start == null || end == null) {
+            return null;
+        }
+        Double x1 = numberAt(start, "x");
+        Double y1 = numberAt(start, "y");
+        Double x2 = numberAt(end, "x");
+        Double y2 = numberAt(end, "y");
+        if (x1 == null || y1 == null || x2 == null || y2 == null) {
+            return null;
+        }
+        return normalized(pageIndex, x1, y1, x2, y2);
     }
 
-    private static JSONArray firstArray(JSONObject json, String... keys) {
-        for (String key : keys) {
-            Object value = json.get(key);
-            if (value instanceof JSONArray array) {
-                return array;
-            }
+    private static Double numberAt(JSONObject json, String key) {
+        Object value = json.get(key);
+        if (value instanceof Number number) {
+            return number.doubleValue();
         }
         return null;
     }
