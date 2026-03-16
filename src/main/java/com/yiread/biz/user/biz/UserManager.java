@@ -525,6 +525,11 @@ public class UserManager {
         this.userStudyVisibilityDAO.saveAndFlush(row);
     }
 
+    public Map<String, UserDO> getUserMapByIds(List<String> ids) {
+        return this.userDAO.findAllByIdIn(ids).stream()
+                .collect(Collectors.toMap(UserDO::getId, u -> u));
+    }
+
     private void getActiveUserOrThrow(String userId) {
         UserDO user = this.userDAO.findById(userId)
                 .orElseThrow(() -> new YiReadException(ErrCodes.USER_NOT_EXIST, userId));

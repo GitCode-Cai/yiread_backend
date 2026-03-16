@@ -26,7 +26,8 @@ public class PdfParagraphService {
         this.pdfParagraphExtractor = pdfParagraphExtractor;
     }
 
-    public void refreshParagraphs(long globalDocId, Path pdfFile) throws Exception {
+    @org.springframework.transaction.annotation.Transactional
+    public void rebuildParagraphs(long globalDocId, Path pdfFile) throws Exception {
         List<PdfParagraphExtractor.Paragraph> parsed = this.pdfParagraphExtractor.extract(pdfFile);
         List<PdfParagraphDO> rows = new ArrayList<>(parsed.size());
         for (PdfParagraphExtractor.Paragraph paragraph : parsed) {

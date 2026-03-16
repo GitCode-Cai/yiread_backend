@@ -21,11 +21,13 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 @Slf4j
 @Component
@@ -53,15 +55,20 @@ public class AnnotationAggregateService {
         List<PdfParagraphService.ParagraphView> paragraphs = this.pdfParagraphService.loadParagraphs(globalDocument.getId());
         // 降级
         boolean degraded = paragraphs.isEmpty();
+        Map<Integer, List<PdfParagraphService.ParagraphView>> paragraphsByPage = new HashMap<>();
+        for (PdfParagraphService.ParagraphView paragraph : paragraphs) {
+            paragraphsByPage.computeIfAbsent(paragraph.getPageIndex(), key -> new ArrayList<>()).add(paragraph);
+        }
+        Set<Long> matchedAnnotationIds = new HashSet<>();
         List<AnnotationAggregateResp.GroupVO> groups = degraded
                 // 按页聚合
                 ? this.aggregateByPage(annotations, annotationVOMap)
                 // 按段落聚合
-                : this.aggregateByParagraph(annotations, annotationVOMap, paragraphs);
+                : this.aggregateByParagraph(annotations, annotationVOMap, paragraphsByPage, matchedAnnotationIds);
         List<AnnotationAggregateResp.AnnotationVO> unmatched = degraded
                 ? List.of()
                 // 收集未匹配标注
-                : this.collectUnmatched(annotations, annotationVOMap, paragraphs);
+                : this.collectUnmatched(annotations, annotationVOMap, matchedAnnotationIds);
         // 超过 20% 未聚合输出警告日志
         if (!annotations.isEmpty()) {
             double unmatchedRatio = (double) unmatched.size() / annotations.size();
@@ -79,13 +86,10 @@ public class AnnotationAggregateService {
     private List<AnnotationAggregateResp.GroupVO> aggregateByParagraph(
             List<AnnotationDO> annotations,
             Map<Long, AnnotationAggregateResp.AnnotationVO> annotationVOMap,
-            List<PdfParagraphService.ParagraphView> paragraphs
+            Map<Integer, List<PdfParagraphService.ParagraphView>> paragraphsByPage,
+            Set<Long> matchedAnnotationIds
     ) {
         Map<Long, AnnotationAggregateResp.GroupVO> groups = new LinkedHashMap<>();
-        Map<Integer, List<PdfParagraphService.ParagraphView>> paragraphsByPage = new HashMap<>();
-        for (PdfParagraphService.ParagraphView paragraph : paragraphs) {
-            paragraphsByPage.computeIfAbsent(paragraph.getPageIndex(), key -> new ArrayList<>()).add(paragraph);
-        }
 
         for (AnnotationDO annotation : annotations) {
             AnnotationGeometryResolver.BoundingBox box = this.annotationGeometryResolver.resolve(annotation);
@@ -110,6 +114,7 @@ public class AnnotationAggregateService {
             if (bestParagraph == null) {
                 continue;
             }
+            matchedAnnotationIds.add(annotation.getId());
             AnnotationAggregateResp.GroupVO group = groups.get(bestParagraph.getId());
             if (group == null) {
                 group = new AnnotationAggregateResp.GroupVO(
@@ -164,37 +169,12 @@ public class AnnotationAggregateService {
     private List<AnnotationAggregateResp.AnnotationVO> collectUnmatched(
             List<AnnotationDO> annotations,
             Map<Long, AnnotationAggregateResp.AnnotationVO> annotationVOMap,
-            List<PdfParagraphService.ParagraphView> paragraphs
+            Set<Long> matchedAnnotationIds
     ) {
-        List<AnnotationAggregateResp.AnnotationVO> unmatched = new ArrayList<>();
-        Map<Integer, List<PdfParagraphService.ParagraphView>> paragraphsByPage = new HashMap<>();
-        for (PdfParagraphService.ParagraphView paragraph : paragraphs) {
-            paragraphsByPage.computeIfAbsent(paragraph.getPageIndex(), key -> new ArrayList<>()).add(paragraph);
-        }
-        for (AnnotationDO annotation : annotations) {
-            AnnotationGeometryResolver.BoundingBox box = this.annotationGeometryResolver.resolve(annotation);
-            if (box == null || annotation.getPageIndex() == null) {
-                unmatched.add(annotationVOMap.get(annotation.getId()));
-                continue;
-            }
-            boolean matched = false;
-            for (PdfParagraphService.ParagraphView paragraph : paragraphsByPage.getOrDefault(annotation.getPageIndex(), List.of())) {
-                double overlapArea = box.overlapArea(new AnnotationGeometryResolver.BoundingBox(
-                        paragraph.getPageIndex(),
-                        paragraph.getX1(),
-                        paragraph.getY1(),
-                        paragraph.getX2(),
-                        paragraph.getY2()));
-                if (overlapArea > 0d) {
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched) {
-                unmatched.add(annotationVOMap.get(annotation.getId()));
-            }
-        }
-        return unmatched;
+        return annotations.stream()
+                .filter(annotation -> !matchedAnnotationIds.contains(annotation.getId()))
+                .map(annotation -> annotationVOMap.get(annotation.getId()))
+                .toList();
     }
 
     private List<AnnotationDO> filterFriendAnnotationsWithNotes(
@@ -203,9 +183,6 @@ public class AnnotationAggregateService {
             Map<Long, List<NoteDO>> validNotesByAnnotationId
     ) {
         if (annotations.isEmpty()) {
-            return List.of();
-        }
-        if (validNotesByAnnotationId.isEmpty()) {
             return List.of();
         }
         return annotations.stream()
@@ -221,10 +198,9 @@ public class AnnotationAggregateService {
         if (annotations.isEmpty()) {
             return Map.of();
         }
-        Map<String, UserDO> usersById = this.userDAO.findAllByIdIn(
-                        annotations.stream().map(AnnotationDO::getUserId).distinct().toList())
-                .stream()
-                .collect(java.util.stream.Collectors.toMap(UserDO::getId, user -> user));
+        List<String> userIds = annotations.stream().map(AnnotationDO::getUserId).distinct().toList();
+        Map<String, UserDO> usersById = this.userDAO.findAllByIdIn(userIds).stream()
+                .collect(java.util.stream.Collectors.toMap(UserDO::getId, u -> u));
         Map<Long, List<VideoDO>> noteVideosMap = this.noteManager.loadNoteVideos(
                 validNotesByAnnotationId.values().stream().flatMap(List::stream).map(NoteDO::getId).toList());
         Map<Long, AnnotationAggregateResp.AnnotationVO> result = new LinkedHashMap<>();

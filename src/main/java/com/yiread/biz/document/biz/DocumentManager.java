@@ -384,7 +384,7 @@ public class DocumentManager {
 
             // 启动并发处理
             var futures = executor.invokeAll(List.of(
-                    () -> this.saveHtml(globalDoc, pdfFilePath),
+                    // () -> this.saveHtml(globalDoc, pdfFilePath),
                     () -> this.saveCover(globalDoc, pdfFilePath),
                     () -> this.saveSummary(globalDoc, pdfFilePath),
                     () -> this.saveRAG(globalDoc, pdfFilePath),
@@ -881,7 +881,7 @@ public class DocumentManager {
     private Void saveParagraphs(GlobalDocumentDO globalDoc, Path pdfFilePath) {
         long t = System.currentTimeMillis();
         try {
-            this.pdfParagraphService.refreshParagraphs(globalDoc.getId(), pdfFilePath);
+            this.pdfParagraphService.rebuildParagraphs(globalDoc.getId(), pdfFilePath);
             log.info("gDoc [{}]({}) paragraph extraction done. {}ms", globalDoc.getId(), globalDoc.getHash(), System.currentTimeMillis() - t);
         } catch (Exception ex) {
             log.warn("gDoc [{}]({}) paragraph extraction failed, annotation aggregate will degrade. reason={}",

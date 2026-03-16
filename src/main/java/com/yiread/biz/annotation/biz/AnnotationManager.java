@@ -171,7 +171,6 @@ public class AnnotationManager {
         return new AnnotationListResp.AnnotationVO(
                 IdObfuscateUtils.obfuscateAnnotationId(annotation.getId()),
                 IdObfuscateUtils.obfuscateUserDocId(annotation.getUserDocId()),
-                annotation.getUserId(),
                 toApiType(annotation.getType()),
                 annotation.getPageIndex(),
                 annotation.getColor(),
@@ -201,6 +200,6 @@ public class AnnotationManager {
     }
 
     private static String toApiType(AnnotationType type) {
-        return type.name().toLowerCase(Locale.ROOT);
+        return type == null ? null : type.name().toLowerCase(Locale.ROOT);
     }
 }
