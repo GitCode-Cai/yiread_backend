@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 
 @Slf4j
@@ -234,7 +235,7 @@ public class AnnotationAggregateService {
                     .map(note -> toNoteVO(note, noteVideosMap))
                     .toList();
             result.put(annotation.getId(), new AnnotationAggregateResp.AnnotationVO(
-                    annotation.getType() == null ? null : annotation.getType().name(),
+                    toApiType(annotation.getType()),
                     owner == null ? "" : owner.getNick(),
                     owner == null ? null : owner.getAvatar(),
                     notes
@@ -274,5 +275,9 @@ public class AnnotationAggregateService {
                 note.getContent(),
                 videos
         );
+    }
+
+    private static String toApiType(com.yiread.biz.annotation.domain.AnnotationType type) {
+        return type == null ? null : type.name().toLowerCase(Locale.ROOT);
     }
 }
