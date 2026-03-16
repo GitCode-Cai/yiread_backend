@@ -18,7 +18,7 @@ public interface UserDocumentDAO extends CrudRepository<UserDocumentDO, Long> {
 
     List<UserDocumentDO> findAllByUserIdInAndStatusNot(Collection<String> userIds, int status);
 
-    List<UserDocumentDO> findAllByGlobalDocIdAndUserIdIn(long globalDocId, Collection<String> userIds);
+    List<UserDocumentDO> findAllByGlobalDocIdAndUserIdInAndStatusNot(long globalDocId, Collection<String> userIds, int status);
 
     @Modifying
     @Transactional
@@ -38,5 +38,5 @@ public interface UserDocumentDAO extends CrudRepository<UserDocumentDO, Long> {
     @Modifying
     @Transactional
     @Query("delete from UserDocumentDO u where u.globalDocId = :globalDocId")
-    int deleteAllByGlobalDocId(long globalDocId);
+    void deleteAllByGlobalDocId(long globalDocId);
 }

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -123,45 +124,68 @@ public class FriendController {
 
     @PostMapping("/list")
     @Operation(summary = "好友列表", description = "查询当前用户好友列表和在线状态")
-    public Result<FriendListResp> list() {
+    public Result<FriendListResp> list(@RequestBody(required = false) FriendListReq req) {
         String userId = RequestInfo.getUserIdOrThrow();
         List<FriendManager.FriendListItem> friends = this.friendManager.listFriends(userId);
         List<String> friendIds = friends.stream().map(FriendManager.FriendListItem::friendUserId).toList();
 
+        Map<String, List<DocumentManager.CommonDoc>> commonDocsMap;
+        if (req != null && req.getDocId() != null && !req.getDocId().isBlank()) {
+            long userDocId = IdObfuscateUtils.parseUserDocId(req.getDocId());
+            Map<String, DocumentManager.CommonDoc> commonDocMap =
+                    this.documentManager.getCommonDocByFriendIds(userId, userDocId, friendIds);
+            friends = friends.stream()
+                    .filter(r -> commonDocMap.containsKey(r.friendUserId()))
+                    .toList();
+            friendIds = friends.stream().map(FriendManager.FriendListItem::friendUserId).toList();
+            commonDocsMap = commonDocMap.entrySet().stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                            Map.Entry::getKey,
+                            e -> List.of(e.getValue())
+                    ));
+        } else {
+            commonDocsMap = this.documentManager.getCommonDocsBatch(userId, friendIds);
+        }
+
         Map<String, UserManager.PresenceSnapshot> presenceMap = this.userManager.getPresenceSnapshots(friendIds);
         Map<String, UserManager.FriendStudyInfo> studyInfoMap = this.userManager.getFriendStudyInfoBatch(friendIds);
-        Map<String, List<DocumentManager.CommonDoc>> commonDocsMap =
-                this.documentManager.getCommonDocsBatch(userId, friendIds);
 
         return Result.success(new FriendListResp(friends.stream()
-                .map(r -> {
-                    UserManager.PresenceSnapshot snap = presenceMap.getOrDefault(
-                            r.friendUserId(), UserManager.PresenceSnapshot.offlineDefault());
-                    UserManager.FriendStudyInfo si = studyInfoMap.get(r.friendUserId());
-                    FriendListResp.StudyInfo studyDTO = si == null ? null : new FriendListResp.StudyInfo(
-                            si.last24hMinutes(), si.last24hPublic(),
-                            si.last3dMinutes(),  si.last3dPublic(),
-                            si.last7dMinutes(),  si.last7dPublic(),
-                            si.last30dMinutes(), si.last30dPublic(),
-                            si.totalMinutes(),   si.totalPublic());
-                    List<FriendListResp.CommonBook> commonBooks = commonDocsMap
-                            .getOrDefault(r.friendUserId(), List.of())
-                            .stream()
-                            .map(cd -> new FriendListResp.CommonBook(
-                                    IdObfuscateUtils.obfuscateUserDocId(cd.userDocId()),
-                                    cd.title(),
-                                    cd.coverUrl()))
-                            .toList();
-                    Long lastSeenAtMs = snap.lastSeenAt() != null ? snap.lastSeenAt().toEpochMilli() : null;
-                    return new FriendListResp.Item(
-                            r.friendUserId(),
-                            r.nick(),
-                            r.avatar(),
-                            snap.online(),
-                            lastSeenAtMs,
-                            studyDTO,
-                            commonBooks);
-                })
+                .map(r -> this.toFriendListItem(r, presenceMap, studyInfoMap, commonDocsMap))
                 .toList()));
+    }
+
+    private FriendListResp.Item toFriendListItem(
+            FriendManager.FriendListItem friend,
+            Map<String, UserManager.PresenceSnapshot> presenceMap,
+            Map<String, UserManager.FriendStudyInfo> studyInfoMap,
+            Map<String, List<DocumentManager.CommonDoc>> commonDocsMap
+    ) {
+        UserManager.PresenceSnapshot snap = presenceMap.getOrDefault(
+                friend.friendUserId(), UserManager.PresenceSnapshot.offlineDefault());
+        UserManager.FriendStudyInfo studyInfo = studyInfoMap.get(friend.friendUserId());
+        FriendListResp.StudyInfo studyDTO = studyInfo == null ? null : new FriendListResp.StudyInfo(
+                studyInfo.last24hMinutes(), studyInfo.last24hPublic(),
+                studyInfo.last3dMinutes(), studyInfo.last3dPublic(),
+                studyInfo.last7dMinutes(), studyInfo.last7dPublic(),
+                studyInfo.last30dMinutes(), studyInfo.last30dPublic(),
+                studyInfo.totalMinutes(), studyInfo.totalPublic());
+        List<FriendListResp.CommonBook> commonBooks = commonDocsMap.getOrDefault(friend.friendUserId(), List.of())
+                .stream()
+                .map(cd -> new FriendListResp.CommonBook(
+                        IdObfuscateUtils.obfuscateUserDocId(cd.userDocId()),
+                        cd.title(),
+                        cd.coverUrl()))
+                .toList();
+        Instant lastSeenAt = snap.lastSeenAt();
+        Long lastSeenAtMs = lastSeenAt != null ? lastSeenAt.toEpochMilli() : null;
+        return new FriendListResp.Item(
+                friend.friendUserId(),
+                friend.nick(),
+                friend.avatar(),
+                snap.online(),
+                lastSeenAtMs,
+                studyDTO,
+                commonBooks);
     }
 }

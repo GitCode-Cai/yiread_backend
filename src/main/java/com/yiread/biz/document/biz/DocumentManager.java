@@ -201,6 +201,26 @@ public class DocumentManager {
     public record CommonDoc(long userDocId, String title, String coverUrl) {}
 
     /**
+     * 查询拥有当前用户指定文档对应全局文档的好友，返回当前用户侧该文档信息。
+     */
+    public Map<String, CommonDoc> getCommonDocByFriendIds(String selfUserId, long selfUserDocId, List<String> friendIds) {
+        if (friendIds == null || friendIds.isEmpty()) {
+            return Map.of();
+        }
+
+        UserDocumentDO selfDoc = this.getUserDocumentOrThrow(selfUserId, selfUserDocId);
+        List<UserDocumentDO> friendDocs = this.userDocumentDAO.findAllByGlobalDocIdAndUserIdInAndStatusNot(
+                selfDoc.getGlobalDocId(), friendIds, DocumentStatus.DELETED.intValue());
+
+        Map<String, CommonDoc> result = new HashMap<>();
+        CommonDoc commonDoc = new CommonDoc(selfDoc.getId(), selfDoc.getTitle(), selfDoc.getCoverUrl());
+        for (UserDocumentDO friendDoc : friendDocs) {
+            result.putIfAbsent(friendDoc.getUserId(), commonDoc);
+        }
+        return result;
+    }
+
+    /**
      * 批量查询当前用户（selfUserId）与每位好友的共同书籍。
      * 共同书籍定义：双方 UserDocumentDO 的 globalDocId 相同且均非 DELETED。
      * 返回值中的字段取自 selfUserId 侧。
@@ -865,7 +885,7 @@ public class DocumentManager {
             log.info("gDoc [{}]({}) paragraph extraction done. {}ms", globalDoc.getId(), globalDoc.getHash(), System.currentTimeMillis() - t);
         } catch (Exception ex) {
             log.warn("gDoc [{}]({}) paragraph extraction failed, annotation aggregate will degrade. reason={}",
-                    globalDoc.getId(), globalDoc.getHash(), ex.toString(), ex);
+                    globalDoc.getId(), globalDoc.getHash(), ex, ex);
         }
         return null;
     }
