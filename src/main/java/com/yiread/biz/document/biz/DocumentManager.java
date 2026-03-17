@@ -56,29 +56,29 @@ public class DocumentManager {
     private static final String DIR_COVER = "covers";
     private static final String WORK_DIR = System.getProperty("user.dir");
     private static final Path TMP_DIR_PATH = Path.of(WORK_DIR + "/tmp").toAbsolutePath();
-    // 触发 fallback 目录条目数
+    
     private static final int FAST_SUMMARY_MIN_OUTLINE_ITEMS = 3;
-    // 最多收集目录条目数
+    
     private static final int FAST_SUMMARY_MAX_OUTLINE_ITEMS = 80;
-    // 目录标题标准化后单条最多字数
+    
     private static final int FAST_SUMMARY_MAX_LINE_LENGTH = 80;
-    // 最终传给摘要模型的输入总长度上限
+    
     private static final int FAST_SUMMARY_MAX_OUTLINE_CHARS = 4000;
-    // fallback 模式下，最多收集的页面数
+    
     private static final int FAST_SUMMARY_FALLBACK_SAMPLE_PAGES = 20;
-    // fallback 模式下，每段文本最小长度
+    
     private static final int FAST_SUMMARY_FALLBACK_MIN_PARAGRAPH_CHARS = 30;
-    // fallback 模式下，每段文本最大长度
+    
     private static final int FAST_SUMMARY_FALLBACK_MAX_PARAGRAPH_CHARS = 200;
-    // 封面渲染参数
+    
     private static final float COVER_TARGET_WIDTH_PX = 200f;
     private static final float COVER_MAX_DPI = 300f;
     private static final int COVER_SCAN_MAX_PAGES = 3;
     private static final int COVER_WHITE_THRESHOLD = 245;
     private static final double COVER_MIN_NON_WHITE_RATIO = 0.002d;
-    // 去掉目录标题末尾页码
+    
     private static final Pattern OUTLINE_TRAILING_PAGE_PATTERN = Pattern.compile("\\s*\\.{0,3}\\s*\\d{1,4}\\s*$");
-    // 去掉目录标题前导编号
+    
     private static final Pattern OUTLINE_LEADING_NUMBER_PATTERN = Pattern.compile("^\\s*\\d+(\\.\\d+)*\\s+");
 
     private final GlobalDocumentDAO globalDocumentDAO;
@@ -126,9 +126,7 @@ public class DocumentManager {
         return this.userDocumentDAO.findAllByUserIdAndStatusNotOrderByTimeCreatedDesc(userId, DocumentStatus.DELETED.intValue());
     }
 
-    /**
-     * 根据 UserDocument 获取原始 PDF 的直接访问 URL（供 EmbedPDF 客户端渲染使用）
-     */
+    
     public String getPdfUrlByUserDoc(UserDocumentDO userDoc) {
         GlobalDocumentDO globalDoc = this.globalDocumentDAO.findById(userDoc.getGlobalDocId()).orElse(null);
         if (globalDoc == null || globalDoc.getHash() == null) return null;
@@ -147,13 +145,13 @@ public class DocumentManager {
     }
 
     public StartResult startUploadGlobalDocument(String userId, String pdfHash, String title) {
-        // 判断文件是否上传过
+        
         GlobalDocumentDO globalDoc = this.globalDocumentDAO.findByHash(pdfHash).orElse(null);
         boolean transferRequired = globalDoc == null;
         long globalDocId = globalDoc == null ? 0 : globalDoc.getId();
         String uploadUrl;
 
-        // 创建全局文档
+        
         if (transferRequired) {
             String path = DIR_DOC + "/" + pdfHash + ".pdf";
             globalDoc = new GlobalDocumentDO();
@@ -171,14 +169,14 @@ public class DocumentManager {
             uploadUrl = null;
         }
 
-        // 创建用户文档
+        
         UserDocumentDO userDoc = this.userDocumentDAO.findByUserIdAndGlobalDocId(userId, globalDocId).orElse(null);
         if (userDoc != null) {
-            // 用户上传过这篇文档，直接幂等掉
+            
             return new StartResult(transferRequired, userDoc.getId(), uploadUrl);
         }
 
-        // 创建一条userDocument 记录
+        
         userDoc = new UserDocumentDO();
         userDoc.setStatus(globalDoc.getStatus());
         userDoc.setUserId(userId);
@@ -200,9 +198,7 @@ public class DocumentManager {
 
     public record CommonDoc(long userDocId, String title, String coverUrl) {}
 
-    /**
-     * 查询拥有当前用户指定文档对应全局文档的好友，返回当前用户侧该文档信息。
-     */
+    
     public Map<String, CommonDoc> getCommonDocByFriendIds(String selfUserId, long selfUserDocId, List<String> friendIds) {
         if (friendIds == null || friendIds.isEmpty()) {
             return Map.of();
@@ -220,28 +216,24 @@ public class DocumentManager {
         return result;
     }
 
-    /**
-     * 批量查询当前用户（selfUserId）与每位好友的共同书籍。
-     * 共同书籍定义：双方 UserDocumentDO 的 globalDocId 相同且均非 DELETED。
-     * 返回值中的字段取自 selfUserId 侧。
-     */
+    
     public Map<String, List<CommonDoc>> getCommonDocsBatch(String selfUserId, List<String> friendIds) {
         if (friendIds == null || friendIds.isEmpty()) {
             return Map.of();
         }
 
-        // 一次 DB 查询拿到所有人的非 DELETED 书籍
+        
         List<String> allIds = new ArrayList<>(friendIds);
         allIds.add(selfUserId);
         List<UserDocumentDO> allDocs = this.userDocumentDAO
                 .findAllByUserIdInAndStatusNot(allIds, DocumentStatus.DELETED.intValue());
 
-        // 自己的 globalDocId → UserDocumentDO 映射
+        
         Map<Long, UserDocumentDO> selfDocsByGlobalId = allDocs.stream()
                 .filter(d -> d.getUserId().equals(selfUserId))
                 .collect(Collectors.toMap(UserDocumentDO::getGlobalDocId, d -> d));
 
-        // 好友的 globalDocId 集合（按好友分组）
+        
         Map<String, Set<Long>> friendGlobalIds = new HashMap<>();
         for (UserDocumentDO doc : allDocs) {
             if (!doc.getUserId().equals(selfUserId)) {
@@ -250,7 +242,7 @@ public class DocumentManager {
             }
         }
 
-        // 求交集，取自己侧的书籍数据
+        
         Map<String, List<CommonDoc>> result = new HashMap<>();
         for (String friendId : friendIds) {
             Set<Long> gids = friendGlobalIds.getOrDefault(friendId, Set.of());
@@ -318,13 +310,9 @@ public class DocumentManager {
         this.userDocumentDAO.save(userDoc);
     }
 
-    /**
-     * 解析文档前落库本次解析操作
-     *
-     * @param globalDocId 全局文档ID
-     */
+    
     public void parseGlobalDocumentWithRetry(long globalDocId) {
-        // 校验
+        
         GlobalDocumentDO globalDoc = this.globalDocumentDAO.findById(globalDocId).orElse(null);
         if (globalDoc == null) {
             return;
@@ -333,7 +321,7 @@ public class DocumentManager {
             return;
         }
 
-        // 上锁,确保只有一个线程在解析这个文档
+        
         Instant now = Instant.now();
         String workerId = this.workerIdProvider.workerId();
         int locked = this.globalDocumentDAO.lockForParse(
@@ -346,7 +334,7 @@ public class DocumentManager {
             return;
         }
 
-        // 落库本次解析操作
+        
         Integer retryCount = globalDoc.getParseRetryCount();
         int nextRetry = retryCount == null ? 1 : retryCount + 1;
         globalDoc.setParseRetryCount(nextRetry);
@@ -358,33 +346,29 @@ public class DocumentManager {
         try {
             this.parseGlobalDocumentInternal(globalDoc);
         } catch (Exception ex) {
-            // 解析失败触发失败重试
+            
             this.handleParseFailure(globalDoc.getId(), ex);
         }
     }
 
-    /**
-     * 解析文档
-     *
-     * @param globalDoc 全局文档
-     */
+    
     private void parseGlobalDocumentInternal(GlobalDocumentDO globalDoc) {
-        // 记录整个处理流程的开始时间（end-start 的 start）
+        
         long parseStartTime = System.currentTimeMillis();
         log.info("gDoc [{}]({}) parseGlobalDocument started", globalDoc.getId(), globalDoc.getHash());
 
-        // 将 storage 里面的 pdf 下载到本地
+        
         String filePathBody = TMP_DIR_PATH + "/" + globalDoc.getHash();
         Path pdfFilePath = this.downloadPdf(globalDoc, filePathBody);
 
 
-        // 加载到内存
+        
         try (var executor = Executors.newFixedThreadPool(4)
         ) {
 
-            // 启动并发处理
+            
             var futures = executor.invokeAll(List.of(
-                    // () -> this.saveHtml(globalDoc, pdfFilePath),
+                    
                     () -> this.saveCover(globalDoc, pdfFilePath),
                     () -> this.saveSummary(globalDoc, pdfFilePath),
                     () -> this.saveRAG(globalDoc, pdfFilePath),
@@ -397,26 +381,21 @@ public class DocumentManager {
             throw new YiReadException(ErrCodes.GLOBAL_DOCUMENT_PARSE_FAIL, globalDoc.getId(), ex.getMessage(), ex);
         }
 
-        // 处理完毕，落库
+        
         globalDoc.setStatus(DocumentStatus.NORMAL.intValue());
         globalDoc.setParseWorkerId(null);
         this.globalDocumentDAO.save(globalDoc);
 
-        // 应用到所有 UserDocument 上
+        
         this.userDocumentDAO.updateAllStatusByGlobalDocId(globalDoc.getId(), DocumentStatus.NORMAL.intValue());
         this.userDocumentDAO.updateAllParsedDataByGlobalDocId(globalDoc.getId(), globalDoc.getDocUrl(), globalDoc.getCoverUrl());
 
-        // 记录整个处理流程的总耗时（end-start 的 end）
+        
         long parseTotalElapsedMs = System.currentTimeMillis() - parseStartTime;
         log.info("Global document [{}]({}) parsing completed. Total time={}ms", globalDoc.getId(), globalDoc.getHash(), parseTotalElapsedMs);
     }
 
-    /**
-     * 处理解析失败
-     *
-     * @param globalDocId 全局文档ID
-     * @param ex          异常
-     */
+    
     private void handleParseFailure(long globalDocId, Exception ex) {
         GlobalDocumentDO globalDoc = this.globalDocumentDAO.findById(globalDocId).orElse(null);
         if (globalDoc == null) {
@@ -427,23 +406,23 @@ public class DocumentManager {
         globalDoc.setLastParseAt(Instant.now());
         globalDoc.setParseWorkerId(null);
 
-        // 重试超过三次则失败
+        
         Integer retryCount = globalDoc.getParseRetryCount();
         int count = retryCount == null ? 0 : retryCount;
         if (count >= 3) {
-            // 文档转为PARSE_FAILED状态
+            
             globalDoc.setStatus(DocumentStatus.PARSE_FAILED.intValue());
             this.globalDocumentDAO.save(globalDoc);
             this.userDocumentDAO.updateAllStatusByGlobalDocId(globalDocId, DocumentStatus.PARSE_FAILED.intValue());
 
-            // 清理向量数据库
+            
             try {
                 this.vectorStore.delete("gdoc_id == " + globalDocId);
             } catch (Exception cleanupEx) {
                 log.error("全局文档 [{}] 向量数据清理失败", globalDocId, cleanupEx);
             }
 
-            // 删除全局文档
+            
             this.globalDocumentDAO.deleteById(globalDocId);
             log.error("全局文档 [{}] 解析失败，经过多次重试后已删除该文档记录。", globalDocId, ex);
             return;
@@ -453,12 +432,7 @@ public class DocumentManager {
         log.error("全局文档 [{}] 解析失败，重试次数：{}", globalDocId, count, ex);
     }
 
-    /**
-     * 截断异常消息(数据库字段就1024varchar)
-     *
-     * @param ex 异常
-     * @return 截断后的异常消息
-     */
+    
     private String truncateErrorMessage(Exception ex) {
         String message = ex.getMessage();
         if (message == null || message.isBlank()) {
@@ -471,11 +445,9 @@ public class DocumentManager {
         return message.substring(0, maxLen);
     }
 
-    /**
-     * 重试所有被标记为解析中的文档
-     */
+    
     public void retryStuckParsingDocuments() {
-        // 根据状态和时间获取需要重解析的文档
+        
         LocalDateTime now = LocalDateTime.now();
         Instant minBefore = now.minusMinutes(this.parseRetryIntervalMinutes).atZone(this.appTimeZone).toInstant();
         List<GlobalDocumentDO> candidates = this.globalDocumentDAO.findParseRetryCandidates(
@@ -484,22 +456,22 @@ public class DocumentManager {
                 minBefore);
 
         for (GlobalDocumentDO candidate : candidates) {
-            // 判断是否超过重试次数
+            
             Integer retryCount = candidate.getParseRetryCount();
             if (retryCount != null && retryCount >= 3) {
                 this.handleParseFailure(candidate.getId(), new RuntimeException("解析重试次数已超限"));
                 continue;
             }
-            // 没有解析时间也没有修改时间的文档不处理
+            
             Instant lastAt = candidate.getLastParseAt() == null ? candidate.getTimeModified() : candidate.getLastParseAt();
             if (lastAt == null) {
                 continue;
             }
-            // 最近处理过的文档，则跳过此次处理
+            
             if (lastAt.isAfter(minBefore)) {
                 continue;
             }
-            // 超时任务，释放锁并重试
+            
             candidate.setLastParseError("解析超时，触发重试");
             candidate.setLastParseAt(now.atZone(this.appTimeZone).toInstant());
             candidate.setParseWorkerId(null);
@@ -509,17 +481,13 @@ public class DocumentManager {
         }
     }
 
-    /**
-     * 清理所有解析失败的用户文档
-     */
+    
     public int cleanupFailedUserDocuments() {
         Instant before = LocalDateTime.now().minusHours(this.parseFailedUserDocRetainHours).atZone(this.appTimeZone).toInstant();
         return this.userDocumentDAO.deleteAllByStatusAndTimeModifiedBefore(DocumentStatus.PARSE_FAILED.intValue(), before);
     }
 
-    /**
-     * 清理长时间卡在上传中的全局文档及其关联用户文档
-     */
+    
     public int cleanupStuckUploadingGlobalDocuments() {
         Instant before = LocalDateTime.now().minusHours(this.parseRetryIntervalMinutes).atZone(this.appTimeZone).toInstant();
         List<GlobalDocumentDO> candidates = this.globalDocumentDAO.findAllByStatusAndTimeModifiedBefore(
@@ -558,7 +526,7 @@ public class DocumentManager {
         String storageDir = DIR_DOC + "/" + globalDoc.getHash();
         String downloadDir = this.storageProxy.buildFileDownloadUrl(storageDir);
 
-        // 转 html
+        
         Map<String, byte[]> htmlFiles;
         try {
             byte[] pdfBytes = Files.readAllBytes(pdfFilePath);
@@ -569,7 +537,7 @@ public class DocumentManager {
             throw new YiReadException(ErrCodes.GLOBAL_DOCUMENT_PARSE_FAIL, globalDoc.getId(), ex.getMessage(), ex);
         }
 
-        // html 上传
+        
         log.info("gDoc [{}]({}) html converted, uploading...", globalDoc.getId(), globalDoc.getHash());
         long t2 = System.currentTimeMillis();
         for (var entry : htmlFiles.entrySet()) {
@@ -617,7 +585,7 @@ public class DocumentManager {
             int chosenPage = 0;
             float chosenDpi = COVER_MAX_DPI;
 
-            // 优先扫描前几页，跳过纯白/几乎纯白页面
+            
             for (int page = 0; page < scanPages; page++) {
                 float widthPoints = document.getPage(page).getMediaBox().getWidth();
                 float dpi = this.computeCoverDpi(widthPoints);
@@ -719,10 +687,10 @@ public class DocumentManager {
     }
 
     private String buildSummaryOutline(PDDocument document) throws IOException {
-        // 从PDF的文档目录中获取根大纲项
+        
         List<String> outline = extractOutlineTitles(document);
         if (outline.size() < FAST_SUMMARY_MIN_OUTLINE_ITEMS) {
-            // 没有大纲项，尝试从文档中提取标题
+            
             outline = extractFallbackOutline(document);
         }
         if (outline.isEmpty()) {
@@ -826,7 +794,7 @@ public class DocumentManager {
         log.info("gDoc [{}]({}) doclib building...", globalDoc.getId(), globalDoc.getHash());
         long t = System.currentTimeMillis();
 
-        // 抽文本
+        
         String fileName = pdfFilePath.getFileName() == null ? "" : pdfFilePath.getFileName().toString();
         List<Document> documents;
         try (PDDocument document = Loader.loadPDF(pdfFilePath.toFile())) {
@@ -839,7 +807,7 @@ public class DocumentManager {
             return null;
         }
 
-        // 过滤空值
+        
         List<Document> nonEmptyDocs = documents.stream()
                 .filter(doc -> doc.getText() != null && !doc.getText().isBlank())
                 .toList();
@@ -848,12 +816,12 @@ public class DocumentManager {
             return null;
         }
 
-        // 加入gDocId
+        
         for (Document doc : nonEmptyDocs) {
             doc.getMetadata().put("globalDocId", String.valueOf(globalDoc.getId()));
         }
 
-        // 拆分成 chunk
+        
         TokenTextSplitter splitter = new TokenTextSplitter();
         List<Document> chunkDocs = splitter.apply(nonEmptyDocs);
         if (chunkDocs.isEmpty()) {
@@ -862,9 +830,9 @@ public class DocumentManager {
         }
         log.info("gDoc [{}]({}) text extraction and chunking done. chunks={}, {}ms", globalDoc.getId(), globalDoc.getHash(), chunkDocs.size(), System.currentTimeMillis() - t);
 
-        // 批量 embedding, 入库
+        
         FastVectorIndexer.IndexResult indexResult = this.fastVectorIndexer.addDocumentsFast(globalDoc, chunkDocs).block();
-        // 打印结果
+        
         if (indexResult != null && !indexResult.failedChunkIds().isEmpty()) {
             log.warn("gDoc [{}]({}) fast index partial failure. failedChunkIds={}", globalDoc.getId(), globalDoc.getHash(), indexResult.failedChunkIds());
         }

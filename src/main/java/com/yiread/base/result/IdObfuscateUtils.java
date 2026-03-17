@@ -127,6 +127,6 @@ public class IdObfuscateUtils {
 
     public static void main(String[] args) {
         System.out.println(obfuscateUserDocId(67));
-//        System.out.println(parseCid("4G6K8onXjE"));
+
     }
 }

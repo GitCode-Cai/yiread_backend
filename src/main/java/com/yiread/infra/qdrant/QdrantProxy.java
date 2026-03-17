@@ -27,9 +27,7 @@ public class QdrantProxy {
         this.client.ensureCollectionExists(COLLECTION_NAME, VECTOR_DIMENSIONS);
     }
 
-    /**
-     * 存储论文片段的向量
-     */
+    
     public void store(long globalDocId, List<QdrantEntry> entries) {
         try {
             this.client.upsert(COLLECTION_NAME, entries.stream().map(
@@ -47,9 +45,7 @@ public class QdrantProxy {
         }
     }
 
-    /**
-     * 根据全局文档ID删除向量
-     */
+    
     public void deleteByGlobalDocId(long globalDocId) {
         try {
             this.client.deleteByFilter(COLLECTION_NAME, Map.of(
@@ -64,9 +60,7 @@ public class QdrantProxy {
         }
     }
 
-    /**
-     * 召回论文片段
-     */
+    
     public List<Chunk> recall(long globalDocId, float[] vector, int limit) {
         try {
             List<QdrantHttpClient.ScoredPoint> result = this.client.search(COLLECTION_NAME, vector, limit, Pair.of("globalDocId", globalDocId));

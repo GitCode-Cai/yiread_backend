@@ -8,7 +8,7 @@ public enum CommonStatus implements EnumInt<CommonStatus> {
     NORMAL(0),
     DELETED(-1),
 
-    ;//
+    ;
     private final int value;
 
     CommonStatus(int value) {

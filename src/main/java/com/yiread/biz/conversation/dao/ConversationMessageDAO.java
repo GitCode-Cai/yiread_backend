@@ -12,8 +12,6 @@ public interface ConversationMessageDAO extends CrudRepository<ConversationMessa
 
     List<ConversationMessageDO> findAllByConversationIdIn(List<Long> conversationIds);
 
-    /**
-     * 查询某对话下的所有置顶消息，按置顶时间倒序
-     */
+    
     List<ConversationMessageDO> findAllByConversationIdAndAndPinStatusOrderByTimePinnedDesc(long conversationId, MessagePinStatus pinStatus);
 }

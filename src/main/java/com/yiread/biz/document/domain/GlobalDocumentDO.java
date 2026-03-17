@@ -23,7 +23,7 @@ public class GlobalDocumentDO {
 
     @Column(nullable = false)
     private int status;
-//    private DocumentStatus status;
+
 
     @Column(unique = true, nullable = false)
     private String hash;
@@ -35,7 +35,7 @@ public class GlobalDocumentDO {
     private String summary;
     @Column(nullable = false)
     private String uploadUserId;
-    //文档解析失败重试用的字段
+    
     @Column
     private Integer parseRetryCount;
     @Column

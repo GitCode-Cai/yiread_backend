@@ -103,7 +103,7 @@ public class VideoManager {
     }
 
     public List<VideoDO> status(String userId, List<Long> videoIds) {
-        // TODO 改成批量
+        
         return videoIds.stream().map(id -> this.getVideoOrThrow(userId, id)).toList();
     }
 

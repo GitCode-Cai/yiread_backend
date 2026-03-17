@@ -21,7 +21,7 @@ public record LoginState(
 ) {
     private static final String TOKEN_TYPE_ACCESS = "access";
     private static final Duration ACCESS_TOKEN_TTL = Duration.ofDays(90);
-    // TODO replace with env/config secret in production.
+    
     private static final String JWT_SECRET = "Z5fYp2N7qL9VxC8B6D4HkEwA0M3rJt1UoSgFQeIYcP+R";
     private static final SecretKey SIGNING_KEY = Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8));
 
@@ -71,10 +71,10 @@ public record LoginState(
                     .parseSignedClaims(token)
                     .getPayload();
         } catch (ExpiredJwtException ex) {
-            log.info("Login token expired {} {}", token, ex.getMessage()); // 登录态过期，正常情况，不需要打堆栈
+            log.info("Login token expired {} {}", token, ex.getMessage()); 
             return null;
         } catch (Exception ex) {
-            log.warn("Invalid login token: {}", token, ex); // 登录态无效，可能是被刷了，先把堆栈打出来看看
+            log.warn("Invalid login token: {}", token, ex); 
             return null;
         }
     }

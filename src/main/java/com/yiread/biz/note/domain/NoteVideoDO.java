@@ -7,9 +7,7 @@ import org.hibernate.generator.EventType;
 
 import java.time.Instant;
 
-/**
- * 便签-视频关联
- */
+
 @Data
 @Entity
 @Table(name = "t_note_video")

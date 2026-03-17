@@ -41,12 +41,7 @@ public class StorageProxy {
         this.s3Client = s3Client;
     }
 
-    /**
-     * 构建文件上传 URL
-     *
-     * @param storagePath 存储路径
-     * @return 文件上传 URL
-     */
+    
     public String buildFileUploadUrl(String storagePath) {
         try {
             return this.s3Presigner.presignPutObject(PutObjectPresignRequest.builder()
@@ -64,14 +59,7 @@ public class StorageProxy {
         }
     }
 
-    /**
-     * 上传文档
-     *
-     * @param storagePath 存储路径
-     * @param bytes       文件内容
-     * @param contentType 文件类型
-     * @return 可访问文件的 CDN 地址
-     */
+    
     public String uploadFile(String storagePath, byte[] bytes, String contentType) {
         try {
             PutObjectRequest request = PutObjectRequest.builder()
@@ -89,14 +77,7 @@ public class StorageProxy {
         }
     }
 
-    /**
-     * 上传文件
-     *
-     * @param storagePath 存储路径
-     * @param file        本地文件路径
-     * @param contentType 文件类型
-     * @return 可访问文件的 CDN 地址
-     */
+    
     public String uploadFile(String storagePath, File file, String contentType) {
         try {
             PutObjectRequest request = PutObjectRequest.builder()
@@ -115,22 +96,12 @@ public class StorageProxy {
         }
     }
 
-    /**
-     * 构建文件下载 URL
-     *
-     * @param storagePath 存储路径
-     * @return 文件下载 URL
-     */
+    
     public String buildFileDownloadUrl(String storagePath) {
         return this.storageCdnPrefix + storagePath;
     }
 
-    /**
-     * 下载文件
-     *
-     * @param fullUrl 文件下载 URL
-     * @return 文件输入流
-     */
+    
     public InputStream downloadFile(String fullUrl) {
         HttpURLConnection connection;
         int statusCode;
@@ -151,13 +122,13 @@ public class StorageProxy {
             throw new YiReadException(ErrCodes.GLOBAL_DOCUMENT_DOWNLOAD_FAIL, fullUrl, ex);
         }
 
-        // 校验状态码
+        
         if (statusCode != HttpURLConnection.HTTP_OK) {
             log.info("download file fail... [{}] {}", statusCode, fullUrl);
             throw new YiReadException(ErrCodes.GLOBAL_DOCUMENT_DOWNLOAD_FAIL, fullUrl);
         }
 
-        // 返回输入流
+        
         return new BufferedInputStream(is);
     }
 
@@ -172,23 +143,19 @@ public class StorageProxy {
 
                     @Override
                     public void checkClientTrusted(X509Certificate[] certs, String authType) {
-                        // 不验证
+                        
                     }
 
                     @Override
                     public void checkServerTrusted(X509Certificate[] certs, String authType) {
-                        // 不验证
+                        
                     }
                 }
         }, new SecureRandom());
         return sslContext;
     }
 
-    /**
-     * 设置文件为公共读
-     *
-     * @param storagePath 存储路径
-     */
+    
     public void setFileToPublicRead(String storagePath) {
         try {
             this.s3Client.putObjectAcl(PutObjectAclRequest.builder()

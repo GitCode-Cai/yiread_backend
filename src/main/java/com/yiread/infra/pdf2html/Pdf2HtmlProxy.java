@@ -46,14 +46,14 @@ public class Pdf2HtmlProxy {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 
-        // 发送请求并保存响应
+        
         log.info("pdf2html request: curl -X POST {}", converterUri);
         byte[] response = this.restTemplate.postForObject(converterUri, new HttpEntity<>(body, headers), byte[].class);
         if (response == null) {
             throw new YiReadException(ErrCodes.GLOBAL_PDF2HTML_SERVER_FAIL, "response is null");
         }
 
-        // 在内存中解压
+        
         Map<String, byte[]> result = new HashMap<>();
 
         try (ByteArrayInputStream bais = new ByteArrayInputStream(response);

@@ -7,11 +7,7 @@ import lombok.Data;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 聊天响应
- * 流式阶段（done=false）：只返回 deltaText
- * 结束阶段（done=true）：可选返回 answer 和 segments
- */
+
 @Data
 @AllArgsConstructor
 @Schema(name = "ChatResp", description = "聊天流式响应单元")
@@ -25,7 +21,7 @@ public class ChatResp {
     @Schema(description = "本次消耗 token 数")
     private final long tokenUsed;
 
-    // 下面的只有 done=true 的时候才返回
+    
 
     @Schema(description = "消息ID（done=true 时返回，混淆后）")
     private final String messageId;

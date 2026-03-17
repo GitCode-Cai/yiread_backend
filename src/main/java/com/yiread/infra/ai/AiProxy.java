@@ -97,13 +97,7 @@ public class AiProxy {
         });
     }
 
-    /**
-     * 处理HTTP响应, 将数据流转换为AiOutput
-     *
-     * @param response       HTTP响应
-     * @param sink           数据流接收器
-     * @param tokenUsedTotal 累计token使用数
-     */
+    
     private void handleHttpResponse(HttpResponse<Stream<String>> response, FluxSink<AiOutput> sink, int[] tokenUsedTotal, AiOutputAccumulator accumulator) {
         response.body().forEach(line -> {
             if (!line.startsWith("data:")) {
@@ -120,14 +114,14 @@ public class AiProxy {
                 JsonNode node = objectMapper.readTree(data);
                 JsonNode usageNode = node.path("usage").path("total_tokens");
                 if (usageNode.isInt()) {
-                    // 累计token使用数
+                    
                     tokenUsedTotal[0] += usageNode.asInt();
                 }
 
                 JsonNode delta = node.path("choices").path(0).path("delta");
-                // 取到AI回复的内容
+                
                 String content = delta.path("content").asText("");
-                // 取到AI的思考的内容
+                
                 String reasoningChunk = this.extractReasoningChunk(delta.path("reasoning_details"));
 
                 AiOutput aiOutput = new AiOutput(content, tokenUsedTotal[0], reasoningChunk);
@@ -140,13 +134,7 @@ public class AiProxy {
         });
     }
 
-    /**
-     * 构建请求体
-     *
-     * @param llmType  模型类型
-     * @param messages 消息
-     * @return 请求体
-     */
+    
     private String buildRequestBody(LlmType llmType, List<Message> messages) {
         String model = llmType.getModelName();
         List<Map<String, Object>> payloadMessages = messages.stream()
@@ -197,9 +185,7 @@ public class AiProxy {
         return parts;
     }
 
-    /**
-     * 从reasoning_details中提取reasoning chunk
-     */
+    
     private String extractReasoningChunk(JsonNode reasoningDetails) {
         if (!reasoningDetails.isArray()) {
             return "";

@@ -10,7 +10,7 @@ public enum AnnotationType implements EnumInt<AnnotationType> {
     LINE(2),
     RECTANGLE(3),
 
-    ;//
+    ;
     private final int value;
 
     AnnotationType(int value) {

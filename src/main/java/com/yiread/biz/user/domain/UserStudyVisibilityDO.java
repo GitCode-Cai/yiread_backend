@@ -26,7 +26,7 @@ public class UserStudyVisibilityDO {
     @Column(nullable = false)
     private boolean isPublic;
 
-    // 最近一次设为公开的时间；null 表示从未显式设为公开（即初始状态），切换到隐藏无需等待
+    
     @Column
     private LocalDateTime timeSetPublic;
 

@@ -82,9 +82,7 @@ public class ChatManager {
         this.chatClient = chatClient;
     }
 
-    /**
-     * 翻译
-     */
+    
     public Flux<ChatResp> translate(String userId, long cId, String userQuote, List<String> images) {
         return this.callAi(LlmType.GEMINI_25_FLASH, PromptType.TRANSLATE, userId, cId,
                 UserMessage.builder()
@@ -93,9 +91,7 @@ public class ChatManager {
                         .build());
     }
 
-    /**
-     * 解释
-     */
+    
     public Flux<ChatResp> explain(String userId, long cId, String userQuote, List<String> images, ExplainMode mode, ChatMode chatMode) {
         PromptType promptType = switch (mode) {
             case STANDARD -> PromptType.EXPLAIN_STANDARD;
@@ -111,9 +107,7 @@ public class ChatManager {
                 Collections.emptyList());
     }
 
-    /**
-     * 引用或直接对话
-     */
+    
     public Flux<ChatResp> chat(String userId, long cId, String userInput, List<String> userQuoteList, List<String> images, ChatMode chatMode) {
         LlmType llmType = chatMode.toLlmType();
         return this.callAiWithRAG(llmType, PromptType.CHAT, userId, cId,
@@ -158,7 +152,7 @@ public class ChatManager {
         List<Chunk> ragContext = Collections.emptyList();
         try {
             if (globalDocId != null && StringUtils.isNotBlank(ragQueryText)) {
-                // RAG检索,gDocId过滤
+                
                 int topK = Math.max(1, this.ragSearchTopK);
                 String filterExpression = "gdoc_id == " + globalDocId;
                 List<Document> ragDocs = this.vectorStore.similaritySearch(
@@ -168,7 +162,7 @@ public class ChatManager {
                                 .filterExpression(filterExpression)
                                 .build());
 
-                // 插入页码并做上下文预算裁剪
+                
                 ragContext = this.trimChunks(ragDocs.stream()
                         .map(doc -> new Chunk(doc.getText(), this.extractPageNumber(doc.getMetadata())))
                         .toList());
@@ -180,7 +174,7 @@ public class ChatManager {
             this.appendRagContextToSystemPrompt(promptMessages, ragContext);
         }
         promptMessages.add(UserMessage.builder()
-                // 在这里加入【用户输入】和【用户引用】,落库没有【用户输入】和【用户引用】
+                
                 .text(userInputForModel)
                 .media(userMessage.getMedia())
                 .build());
@@ -190,13 +184,13 @@ public class ChatManager {
     }
 
     private List<Message> buildBaseMessages(PromptType promptType, String userId, String bookSummary, String chatHistorySummary) {
-        // check user token quota
+        
         this.userManager.checkUserTokenQuota(userId);
 
-        // build messages
+        
         List<Message> promptMessages = new ArrayList<>();
 
-        // system prompt
+        
         String systemPrompt = PromptUtils.getPrompt(promptType);
         StringBuilder systemPromptBuilder = new StringBuilder("【系统规则】")
                 .append(System.lineSeparator())
@@ -320,19 +314,19 @@ public class ChatManager {
                     log.info("CHAT_LOG_BEGIN cid={} userId={}", cId, userId);
                     log.info("CHAT_LOG_SYSTEM promptType={}", promptType);
                     log.info("CHAT_LOG_USER cid={} images={}  text=\n{}", cId, userMessage.getMedia().size(), userMessage.getText());
-                    //log.info("CHAT_LOG_REASONING cid={} text=\n{}", cId, reasoningSb);
+                    
                     log.info("CHAT_LOG_ASSISTANT cid={} amid={} text=\n{}", cId, assistantMessageId, assistantMessageText);
-                    //log.info("CHAT_LOG_CITATIONS refs=\n{}", ragRefs);
+                    
                     log.info("CHAT_LOG_END cid={}", cId);
 
 
-                    // 生成标题
+                    
                     String title = this.conversationManager.generateTitle(userId, cId, userMessage.getText(), assistantMessageText);
                     titleContainer.set(title);
 
-                    // 扣减 token 额度
+                    
                     this.userManager.decreaseUserToken(userId, tokenUsed[0]);
-                    // 记录会话累计 token
+                    
                     this.conversationManager.increaseConversationTokenUsed(cId, tokenUsed[0]);
 
                     return new ChatResp(
@@ -359,51 +353,47 @@ public class ChatManager {
                 .map(this::toAiOutput);
     }
 
-    /**
-     * 将ChatResponse对象转换为AiOutput对象
-     */
+    
     private AiOutput toAiOutput(ChatResponse response) {
-        // 如果响应为空或结果列表为空，返回空的AiOutput对象
+        
         if (response == null || response.getResults().isEmpty()) {
             return new AiOutput("", 0, "");
         }
 
-        // 获取第一个生成结果
+        
         Generation generation = response.getResults().getFirst();
-        // 获取助手消息
+        
         AssistantMessage assistantMessage = generation.getOutput();
-        // 获取文本内容，如果消息为空则使用空字符串
+        
         String text = assistantMessage.getText();
-        // 如果主文本为空且有多个结果，尝试合并所有结果的文本
+        
         if ((text == null || text.isBlank()) && response.getResults().size() > 1) {
-            // 获取每个生成结果的输出
+            
             text = response.getResults().stream()
-                    .map(Generation::getOutput)     // 过滤掉null值
-                    .map(AssistantMessage::getText) // 获取每个消息的文本
-                    .filter(Objects::nonNull)     // 再次过滤掉null值
-                    .collect(Collectors.joining()); // 合并所有文本
+                    .map(Generation::getOutput)     
+                    .map(AssistantMessage::getText) 
+                    .filter(Objects::nonNull)     
+                    .collect(Collectors.joining()); 
         }
 
-        int tokenUsed = 0;     // 初始化使用的token数量为0
-        // 从元数据中获取推理过程
+        int tokenUsed = 0;     
+        
         Object reasoningObj = assistantMessage.getMetadata().get(OpenRouterStreamingChatModel.META_REASONING);
-        // 从元数据中获取token使用情况
+        
         Object tokenObj = assistantMessage.getMetadata().get(OpenRouterStreamingChatModel.META_TOKEN_USED);
-        // 处理推理过程，如果为null则使用空字符串
+        
         String reasoning = reasoningObj == null ? "" : reasoningObj.toString();
-        // 处理token使用情况，支持数字和字符串类型
+        
         if (tokenObj instanceof Number number) {
             tokenUsed = number.intValue();
         } else if (tokenObj instanceof String tokenText) {
             tokenUsed = Integer.parseInt(tokenText);
         }
-        // 返回包含文本、token使用量和推理过程的AiOutput对象
+        
         return new AiOutput(text, tokenUsed, reasoning);
     }
 
-    /**
-     * 从文档的元数据中提取页码
-     */
+    
     private int extractPageNumber(Map<String, Object> metadata) {
         if (metadata == null || metadata.isEmpty()) {
             return 1;
@@ -425,9 +415,7 @@ public class ChatManager {
         return 1;
     }
 
-    /**
-     * 将图片路径列表转换为 Media 列表
-     */
+    
     private List<Media> buildMediaList(List<String> images) {
         if (images == null || images.isEmpty()) {
             return List.of();
@@ -505,9 +493,7 @@ public class ChatManager {
         }
     }
 
-    /**
-     * 生成视频
-     */
+    
     public VideoResp video(String userId, long cId, String question, String quoteText) {
         ConversationBO conversation = this.conversationManager.getConversationOrThrow(userId, cId);
         UserMessage userMessage = UserMessage.builder()
@@ -520,7 +506,7 @@ public class ChatManager {
                 + StringUtils.defaultString(quoteText) + System.lineSeparator()
                 + StringUtils.defaultString(userDoc.getSummary());
 
-        // 启动生成
+        
         this.messageManager.appendUserMessage(userId, cId, conversation.getUserDocId(), userMessage, null);
         ConversationMessageDO videoStartMessage = this.messageManager.appendAssisantMessage(cId, "正在生成讲解视频...", null, null);
         VideoDO video = this.videoManager.create(userId, cId, text, videoStartMessage);

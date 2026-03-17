@@ -10,7 +10,7 @@ public enum DocumentStatus implements EnumInt<DocumentStatus> {
     UPLOADING(1),
     PARSING(2),
     PARSE_FAILED(3),
-    ; //
+    ; 
     private final int value;
 
     DocumentStatus(int value) {

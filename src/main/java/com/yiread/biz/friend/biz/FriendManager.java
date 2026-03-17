@@ -51,37 +51,33 @@ public class FriendManager {
         this.inviteFrontendUrl = inviteFrontendUrl;
     }
 
-    /**
-     * 创建邀请链接
-     */
+    
     public InviteLinkResult createInviteLink(String userId) {
         this.getActiveUserOrThrow(userId);
-        // 生成JWT令牌
+        
         FriendInviteTokenCodec.IssuedInviteToken issued = this.friendInviteTokenCodec.issue(userId);
-        // 构建邀请链接
+        
         String link = this.buildInviteLink(issued.token());
         return new InviteLinkResult(link, issued.token(), issued.expireAt());
     }
 
-    /**
-     * 预览好友邀请
-     */
+    
     public InvitePreviewResult previewInvite(String inviteToken, String currentUserIdOrNull) {
         String inviterUserId = this.friendInviteTokenCodec.parseInviterUserIdOrThrow(inviteToken);
         UserDO inviter = this.getActiveUserOrThrow(inviterUserId);
-        // 用户未登录
+        
         if (currentUserIdOrNull == null) {
             return new InvitePreviewResult(inviter.getNick(), inviter.getAvatar(), true, null);
         }
-        // 是否邀请自己
+        
         if (Objects.equals(currentUserIdOrNull, inviterUserId)) {
             return new InvitePreviewResult(inviter.getNick(), inviter.getAvatar(), false, "SELF");
         }
-        // 是否已是好友
+        
         if (this.isFriend(currentUserIdOrNull, inviterUserId)) {
             return new InvitePreviewResult(inviter.getNick(), inviter.getAvatar(), false, "ALREADY_FRIEND");
         }
-        // 是否已发送申请
+        
         Optional<FriendApplyDO> existing = this.friendApplyDAO.findByFromUserIdAndToUserId(currentUserIdOrNull, inviterUserId);
         if (existing.isPresent() && existing.get().getStatus() == FriendApplyStatus.PENDING) {
             return new InvitePreviewResult(inviter.getNick(), inviter.getAvatar(), false, "ALREADY_SENT");
@@ -90,23 +86,21 @@ public class FriendManager {
         return new InvitePreviewResult(inviter.getNick(), inviter.getAvatar(), true, null);
     }
 
-    /**
-     * 申请添加好友
-     */
+    
     public ApplyResult apply(String fromUserId, String inviteToken, String remark) {
         String toUserId = this.friendInviteTokenCodec.parseInviterUserIdOrThrow(inviteToken);
-        // 不能加自己为好友
+        
         if (Objects.equals(fromUserId, toUserId)) {
             throw new YiReadException(ErrCodes.FRIEND_APPLY_SELF_NOT_ALLOWED);
         }
-        // 用户未冻结
+        
         this.getActiveUserOrThrow(fromUserId);
         this.getActiveUserOrThrow(toUserId);
-        // 已经是好友
+        
         if (this.isFriend(fromUserId, toUserId)) {
             return new ApplyResult(ApplyState.ALREADY_FRIEND);
         }
-        // 已经发送过申请
+        
         Optional<FriendApplyDO> existing = this.friendApplyDAO.findByFromUserIdAndToUserId(fromUserId, toUserId);
         if (existing.isPresent()) {
             FriendApplyDO apply = existing.get();
@@ -123,13 +117,13 @@ public class FriendManager {
                 }
             };
         }
-        // 创建好友申请
+        
         FriendApplyDO apply = new FriendApplyDO();
         apply.setFromUserId(fromUserId);
         apply.setToUserId(toUserId);
         apply.setStatus(FriendApplyStatus.PENDING);
         apply.setRemark(normalizeRemark(remark));
-        // 防并发
+        
         try {
             this.friendApplyDAO.saveAndFlush(apply);
         } catch (DataIntegrityViolationException ignored) {
@@ -140,11 +134,9 @@ public class FriendManager {
         return new ApplyResult(ApplyState.CREATED);
     }
 
-    /**
-     * 列出申请列表（收到的 + 自己发出的，所有状态）
-     */
+    
     public ApplyListResult listApplyInbox(String userId) {
-        // 收到的申请
+        
         List<FriendApplyDO> received = this.friendApplyDAO.findAllByToUserIdOrderByIdDesc(userId);
         List<ApplyInboxItem> receivedItems = new ArrayList<>(received.size());
         for (FriendApplyDO apply : received) {
@@ -153,7 +145,7 @@ public class FriendManager {
             String avatar = fromUser == null ? null : fromUser.getAvatar();
             receivedItems.add(new ApplyInboxItem(apply.getId(), apply.getFromUserId(), nick, avatar, apply.getRemark(), apply.getStatus(), toInstant(apply.getTimeCreated())));
         }
-        // 发出的申请
+        
         List<FriendApplyDO> sent = this.friendApplyDAO.findAllByFromUserIdOrderByIdDesc(userId);
         List<ApplySentItem> sentItems = new ArrayList<>(sent.size());
         for (FriendApplyDO apply : sent) {
@@ -165,9 +157,7 @@ public class FriendManager {
         return new ApplyListResult(receivedItems, sentItems);
     }
 
-    /**
-     * 接受或拒绝好友申请
-     */
+    
     @Transactional
     public ApplyDecideResult decideApply(String userId, long applyId, DecideAction action) {
         FriendApplyDO apply = this.friendApplyDAO.findById(applyId)
@@ -182,9 +172,7 @@ public class FriendManager {
         };
     }
 
-    /**
-     * 获取好友 userId 列表
-     */
+    
     public List<String> getFriendUserIds(String userId) {
         List<FriendRelationDO> relations = this.friendRelationDAO.findAllByUserAIdOrUserBIdOrderByIdDesc(userId, userId);
         return relations.stream()
@@ -192,13 +180,11 @@ public class FriendManager {
                 .toList();
     }
 
-    /**
-     * 列出好友列表
-     */
+    
     public List<FriendListItem> listFriends(String userId) {
         List<FriendRelationDO> relations = this.friendRelationDAO.findAllByUserAIdOrUserBIdOrderByIdDesc(userId, userId);
         List<FriendListItem> result = new ArrayList<>(relations.size());
-        // 将数据库DO转成VO返回给前端
+        
         for (FriendRelationDO relation : relations) {
             String friendUserId = Objects.equals(relation.getUserAId(), userId) ? relation.getUserBId() : relation.getUserAId();
             UserDO user = this.userDAO.findById(friendUserId).orElse(null);
@@ -215,29 +201,29 @@ public class FriendManager {
         if (apply.getStatus() == FriendApplyStatus.ACCEPTED) {
             return new ApplyDecideResult(ApplyDecideState.ACCEPTED);
         }
-        // 拒绝状态直接失败合适吗?
+        
         if (apply.getStatus() == FriendApplyStatus.REJECTED) {
             return new ApplyDecideResult(ApplyDecideState.ALREADY_DECIDED);
         }
 
-        // 创建双方好友关系
+        
         UserPair pair = normalizePair(apply.getFromUserId(), apply.getToUserId());
         if (!this.friendRelationDAO.existsByUserAIdAndUserBId(pair.userAId(), pair.userBId())) {
             FriendRelationDO relation = new FriendRelationDO();
             relation.setUserAId(pair.userAId());
             relation.setUserBId(pair.userBId());
-            // 防并发
+            
             try {
                 this.friendRelationDAO.saveAndFlush(relation);
             } catch (DataIntegrityViolationException ignored) {
             }
         }
-        // 修改申请状态为接受
+        
         apply.setStatus(FriendApplyStatus.ACCEPTED);
         apply.setTimeDecided(LocalDateTime.now());
         this.friendApplyDAO.save(apply);
 
-        // 通知申请发送方：对方已通过了你的好友申请
+        
         this.notificationManager.sendFriendApplyAcceptedNotification(
                 apply.getFromUserId(),
                 apply.getToUserId(),
@@ -261,9 +247,7 @@ public class FriendManager {
         return new ApplyDecideResult(ApplyDecideState.REJECTED);
     }
 
-    /**
-     * 向好友发送"学了么"提醒（校验好友关系后落库 + SSE 推送）。
-     */
+    
     public void sendStudyNudge(String userId, String friendUserId) {
         if (Objects.equals(userId, friendUserId)) {
             throw new YiReadException(ErrCodes.ILLEGAL_ARGUMENT, "不能向自己发送提醒");

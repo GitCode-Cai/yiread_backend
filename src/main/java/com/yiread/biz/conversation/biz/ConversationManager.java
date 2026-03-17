@@ -39,41 +39,39 @@ public class ConversationManager {
         this.chatMemoryRepository = chatMemoryRepository;
     }
 
-    /**
-     * 列出已归档/活跃的会话，并进行清理操作
-     */
+    
     public List<ConversationBO> listConversationsAndCleanup(String userId, long userDocId, ConversationStatus status, String statusLabel) {
-        // 验证用户文档是否属于该用户
+        
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
 
-        // 根据用户文档ID和状态获取所有会话数据对象
+        
         List<ConversationDO> conversationDOs = this.conversationDAO.findAllByUserDocIdAndStatusOrderByIdDesc(userDocId, status);
-        // 从会话数据对象中提取会话ID列表
+        
         List<Long> conversationIds = conversationDOs.stream()
                 .map(ConversationDO::getId)
                 .toList();
-        // 如果没有会话，返回空列表
+        
         if (conversationIds.isEmpty()) {
             return Collections.emptyList();
         }
 
-        // 获取所有会话ID对应的消息
+        
         Map<Long, List<MessageBO>> conversationMessageMap = this.messageManager.listMessagesGroupedByConversationIds(conversationIds);
-        // 收集包含消息的会话ID集合
+        
         Set<Long> nonEmptyConversationIds = new HashSet<>(conversationMessageMap.keySet());
 
-        // 筛选出没有消息的空会话
+        
         List<ConversationDO> emptyConversations = conversationDOs.stream()
                 .filter(c -> !nonEmptyConversationIds.contains(c.getId()))
                 .toList();
-        // 如果有空会话，将其状态设置为已删除并保存
+        
         if (!emptyConversations.isEmpty()) {
             emptyConversations.forEach(c -> c.setStatus(ConversationStatus.DELETED));
             this.conversationDAO.saveAll(emptyConversations);
             log.info("Soft-deleted {} empty {} conversations for userDocId={}", emptyConversations.size(), statusLabel, userDocId);
         }
 
-        // 构建并返回包含有效会话的业务对象列表
+        
         return conversationDOs.stream()
                 .filter(c -> nonEmptyConversationIds.contains(c.getId()))
                 .map(c -> new ConversationBO(
@@ -85,9 +83,7 @@ public class ConversationManager {
                 .toList();
     }
 
-    /**
-     * 根据 id 查询会话
-     */
+    
     public ConversationBO getConversationOrThrow(String userId, long cId) {
         ConversationDO conversation = this.conversationDAO.findById(cId).orElseThrow(() -> new YiReadException(ErrCodes.CONVERSATION_NOT_FOUND, cId));
         if (conversation == null) {
@@ -105,16 +101,12 @@ public class ConversationManager {
         return new ConversationBO(cId, conversation.getUserDocId(), conversation.getTitle(), messages);
     }
 
-    /**
-     * 根据 id 查询会话
-     */
+    
     public ConversationBO getConversationAndMessagesOrThrow(String userId, long cId) {
         return this.getConversationOrThrow(userId, cId);
     }
 
-    /**
-     * 创建会话
-     */
+    
     public long createConversation(String userId, long userDocId) {
         this.documentManager.checkUserDocumentBelongsToUser(userId, userDocId);
 
@@ -127,9 +119,7 @@ public class ConversationManager {
         return conversationDO.getId();
     }
 
-    /**
-     * 删除会话
-     */
+    
     public void deleteConversation(String userId, long cId) {
         ConversationDO conversation = this.conversationDAO.findById(cId).orElseThrow(() -> new YiReadException(ErrCodes.CONVERSATION_NOT_FOUND, cId));
         if (conversation == null) {
@@ -147,9 +137,7 @@ public class ConversationManager {
         this.chatMemoryRepository.deleteByConversationId(String.valueOf(cId));
     }
 
-    /**
-     * 归档会话
-     */
+    
     public void archiveConversation(String userId, long cId) {
         ConversationDO conversation = this.conversationDAO.findById(cId).orElseThrow(() -> new YiReadException(ErrCodes.CONVERSATION_NOT_FOUND, cId));
         if (conversation == null) {
@@ -166,9 +154,7 @@ public class ConversationManager {
         this.conversationDAO.save(conversation);
     }
 
-    /**
-     * 还原会话
-     */
+    
     public void restoreConversation(String userId, long cId) {
         ConversationDO conversation = this.conversationDAO.findById(cId).orElseThrow(() -> new YiReadException(ErrCodes.CONVERSATION_NOT_FOUND, cId));
         if (conversation == null) {
@@ -185,9 +171,7 @@ public class ConversationManager {
         this.conversationDAO.save(conversation);
     }
 
-    /**
-     * 修改会话标题
-     */
+    
     public void updateTitle(String userId, long cId, String title) {
         ConversationDO conversation = this.conversationDAO.findById(cId)
                 .orElseThrow(() -> new YiReadException(ErrCodes.CONVERSATION_NOT_FOUND, cId));
@@ -221,13 +205,13 @@ public class ConversationManager {
                 return conversation.getTitle();
             }
 
-            // 组装提示语
+            
             String systemPrompt = PromptUtils.getPrompt(PromptType.TITLE);
             List<Message> messages = List.of(
                     new SystemMessage(systemPrompt),
                     new UserMessage("用户问题:\n" + userMessageText + "\n\n助手回答:\n" + assistantMessageText)
             );
-            // 调用AI
+            
             AiOutput output = this.aiProxy.callAiAndWait(LlmType.GEMINI_25_FLASH, messages);
             String title = output == null ? null : output.text();
             if (StringUtils.isBlank(title)) {
@@ -235,7 +219,7 @@ public class ConversationManager {
             }
             title = title.trim();
 
-            // 落库
+            
             ConversationDO latest = this.conversationDAO.findById(cId).orElse(null);
             if (latest == null) {
                 return null;

@@ -23,7 +23,7 @@ public class UserDocumentDO {
 
     @Column(nullable = false)
     private int status;
-//    private DocumentStatus status;
+
 
     @Column(nullable = false)
     private String userId;

@@ -41,7 +41,7 @@ public class WxProxy {
 
     public WxUserInfo parseWxLoginCallback(String code) {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            // 用 code 换 token
+            
             String accessTokenUrl = "https://api.weixin.qq.com/sns/oauth2/access_token" +
                     "?appid=" + WX_APP_ID +
                     "&secret=" + WX_APP_SECRET +
@@ -60,7 +60,7 @@ public class WxProxy {
             String expiresSeconds = accessTokenJson.getString("expires_in");
             String openId = accessTokenJson.getString("openid");
 
-            // 获取用户信息
+            
             String userInfoUrl = "https://api.weixin.qq.com/sns/userinfo" +
                     "?access_token=" + accessToken +
                     "&openid=" + openId +

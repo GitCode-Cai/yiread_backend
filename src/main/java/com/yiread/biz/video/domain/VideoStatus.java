@@ -13,9 +13,9 @@ public enum VideoStatus implements EnumInt<VideoStatus> {
     DONE(3),
     CANCELED(-2),
 
-    PLAYER(9999), // 可播放状态，与前端的约定用于标识卡片类型，不是实际的数据库状态
+    PLAYER(9999), 
 
-    ; //
+    ; 
 
     private final int value;
 

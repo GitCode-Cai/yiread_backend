@@ -12,11 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 用户在线心跳 Redis 缓存。
- * Key: user:presence:{userId}，TTL 由 user.presence.online-window-seconds 决定。
- * Key 存在 = 在线；Key 过期/不存在 = 离线。
- */
+
 @Slf4j
 @Component
 public class UserPresenceCache {
@@ -40,7 +36,7 @@ public class UserPresenceCache {
 
     public record PresenceData(long clientTs, String sessionId, long seq) {}
 
-    /** 读取上一次心跳数据，null 表示首次/已过期 */
+    
     public PresenceData get(String userId) {
         String json = this.redis.opsForValue().get(KEY_PREFIX + userId);
         if (json == null || json.isBlank()) {
@@ -54,7 +50,7 @@ public class UserPresenceCache {
         }
     }
 
-    /** 写入新心跳数据并刷新 TTL */
+    
     public void set(String userId, PresenceData data) {
         try {
             String json = this.objectMapper.writeValueAsString(data);
@@ -64,7 +60,7 @@ public class UserPresenceCache {
         }
     }
 
-    /** 批量判断在线状态（pipeline 减少 RTT） */
+    
     public Map<String, Boolean> getOnlineStatus(List<String> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return Map.of();
@@ -84,10 +80,10 @@ public class UserPresenceCache {
         return result;
     }
 
-    // 保存 90 天，足够前端展示离线时长
+    
     private static final long LAST_SEEN_TTL_SECONDS = 90L * 24 * 3600;
 
-    /** 记录用户最后一次在线时间（epoch 秒） */
+    
     public void setLastSeenAt(String userId, long epochSeconds) {
         this.redis.opsForValue().set(
                 LAST_SEEN_PREFIX + userId,
@@ -97,7 +93,7 @@ public class UserPresenceCache {
         );
     }
 
-    /** 批量获取最后在线时间，缺失的用户返回 null */
+    
     public Map<String, Long> getLastSeenAtBatch(List<String> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return Map.of();

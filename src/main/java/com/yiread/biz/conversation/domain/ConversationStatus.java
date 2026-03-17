@@ -5,10 +5,10 @@ import com.yiread.base.infra.dao.EnumIntAttributeConverter;
 import jakarta.persistence.Converter;
 
 public enum ConversationStatus implements EnumInt<ConversationStatus> {
-    DELETED(-1),    // 已删除
-    ACTIVE(0),      // 活跃（正在使用）
-    ARCHIVED(1),    // 已归档（历史）
-    ; //
+    DELETED(-1),    
+    ACTIVE(0),      
+    ARCHIVED(1),    
+    ; 
     private final int value;
 
     ConversationStatus(int value) {

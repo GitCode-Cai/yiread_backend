@@ -17,6 +17,6 @@ public class VideoReq {
     private String question;
     @Schema(description = "用户引用片段（可选）")
     private String quoteTexts;
-//    @Schema(description = "图片URL列表（可选）")
-//    private List<String> images;
+
+
 }

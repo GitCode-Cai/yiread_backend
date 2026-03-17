@@ -8,7 +8,7 @@ public enum FriendApplyStatus implements EnumInt<FriendApplyStatus> {
     PENDING(0),
     ACCEPTED(1),
     REJECTED(2),
-    ; //
+    ; 
     private final int value;
 
     FriendApplyStatus(int value) {

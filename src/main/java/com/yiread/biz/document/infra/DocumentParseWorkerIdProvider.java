@@ -18,12 +18,7 @@ public class DocumentParseWorkerIdProvider {
         return this.workerId;
     }
 
-    /**
-     * 构建workerId
-     * 用来给文件解释重试任务生成一个短一点的UUID(12位)(考虑后续优化复用)
-     *
-     * @return workerId
-     */
+    
     private String buildWorkerId() {
         UUID uuid = UUID.randomUUID();
         ByteBuffer buffer = ByteBuffer.allocate(16);

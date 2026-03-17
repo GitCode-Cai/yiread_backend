@@ -63,7 +63,7 @@ public enum ErrCodes implements ErrCode {
     RAG_INDEX_FAIL("文档索引失败: %s"),
     RAG_RERANK_FAIL("RAG 重排序失败: %s"),
 
-    ; //
+    ; 
     private final String template;
     private final ShowErrMsgToUser showErrMsgToUser;
 

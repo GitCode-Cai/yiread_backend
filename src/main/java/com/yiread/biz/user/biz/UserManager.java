@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class UserManager {
-    //    private static final Map<String /* token */, String /* userId */> wxLoginStatusMap = new HashMap<>();
+    
     private static final int DEFAULT_USER_TOKEN_QUOTA = 1000000;
     private static final String PERIOD_LAST_24H = "last_24h";
     private static final String PERIOD_LAST_3D = "last_3d";
@@ -89,10 +89,10 @@ public class UserManager {
     public void handleWxLoginCallback(String code, String state) {
         WxProxy.WxUserInfo wxUserInfo = this.wxProxy.parseWxLoginCallback(code);
 
-        // 根据登录信息反查用户
+        
         UserAuthDO userAuth = this.userAuthDAO.findByOuterId(wxUserInfo.unionId()).orElse(null);
         if (userAuth == null) {
-            // sign up
+            
             UserDO user = new UserDO();
             user.setStatus(UserStatusType.ACTIVE);
             user.setNick(wxUserInfo.nick());
@@ -100,7 +100,7 @@ public class UserManager {
             this.userDAO.saveAndFlush(user);
             log.info("user created: {}", user.getId());
 
-            // 设置 auth
+            
             userAuth = new UserAuthDO();
             userAuth.setUserId(user.getId());
             userAuth.setProvider(UserAuthProviderType.WECHAT);
@@ -111,7 +111,7 @@ public class UserManager {
             this.userAuthDAO.saveAndFlush(userAuth);
             log.info("user wx auth associated: {} {}", user.getId(), wxUserInfo.unionId());
 
-            // 设置 quota
+            
             UserTokenQuotaDO userTokenQuota = new UserTokenQuotaDO();
             userTokenQuota.setUserId(user.getId());
             userTokenQuota.setPeriodStart(LocalDate.now().atStartOfDay().atZone(this.appTimeZone).toInstant());
@@ -122,7 +122,7 @@ public class UserManager {
             log.info("user init token granted: {} {}", user.getId(), DEFAULT_USER_TOKEN_QUOTA);
         }
 
-        // sign in
+        
         this.redisTemplate.opsForValue().set(state, userAuth.getUserId(), 30, java.util.concurrent.TimeUnit.MINUTES);
     }
 
@@ -160,8 +160,8 @@ public class UserManager {
         UserCurrentTokenQuota quota = this.getUserCurrentTokenQuota(userId);
 
         if (quota.tokenUsed >= quota.tokenQuota) {
-            // 一期去掉这个逻辑
-            // throw new YiReadException(ErrCodes.USER_TOKEN_QUOTA_EXCEED);
+            
+            
         }
     }
 
@@ -173,18 +173,18 @@ public class UserManager {
         this.userTokenQuotaDAO.saveAndFlush(quotaDO);
     }
 
-    // ── 在线心跳 ──────────────────────────────────────────────────────────────
+    
 
     @Transactional
     public HeartbeatResult heartbeat(String userId, long clientTs, String sessionId, long seq, boolean active) {
         this.getActiveUserOrThrow(userId);
 
-        // 读 Redis 上一次心跳
+        
         UserPresenceCache.PresenceData prev = this.userPresenceCache.get(userId);
 
         long addSeconds = this.calcAddSeconds(prev, clientTs, sessionId, seq, active);
         if (addSeconds > 0) {
-            // 累计当日学习时长
+            
             LocalDate today = LocalDate.now();
             UserStudyDailyDO daily = this.userStudyDailyDAO.findByUserIdAndStudyDate(userId, today).orElse(null);
             if (daily == null) {
@@ -198,30 +198,27 @@ public class UserManager {
             this.userStudyDailyDAO.saveAndFlush(daily);
         }
 
-        // 写 Redis 并刷新 TTL
+        
         this.userPresenceCache.set(userId, new UserPresenceCache.PresenceData(clientTs, sessionId, seq));
-        // 更新最后在线时间（用于离线时长计算）
+        
         this.userPresenceCache.setLastSeenAt(userId, LocalDateTime.now().atZone(ZoneId.systemDefault()).toEpochSecond());
 
         return new HeartbeatResult(Instant.now());
     }
 
-    // ── 在线状态查询 ──────────────────────────────────────────────────────────
+    
 
-    /**
-     * 批量查询好友的学习统计与可见性，供好友列表展示。
-     * 私密周期（visible=false）的 minutes 字段返回 null，不暴露实际数据。
-     */
+    
     public Map<String, FriendStudyInfo> getFriendStudyInfoBatch(List<String> friendIds) {
         if (friendIds == null || friendIds.isEmpty()) {
             return Map.of();
         }
         LocalDate today = LocalDateTime.now().toLocalDate();
 
-        // 批量加载可见性（不存在的记录视为公开）
+        
         Map<String, Map<String, VisibilityState>> visibilityStates = this.loadVisibilityStatesFromDb(friendIds);
 
-        // 五个周期统一批量查询
+        
         Map<String, Long> s24h   = this.sumStudySecondsSince(friendIds, today);
         Map<String, Long> s3d    = this.sumStudySecondsSince(friendIds, today.minusDays(2));
         Map<String, Long> s7d    = this.sumStudySecondsSince(friendIds, today.minusDays(6));
@@ -266,7 +263,7 @@ public class UserManager {
 
         List<String> dedupedIds = userIds.stream().distinct().toList();
 
-        // 批量查 Redis 在线状态与最后在线时间
+        
         Map<String, Boolean> onlineMap = this.userPresenceCache.getOnlineStatus(dedupedIds);
         Map<String, Long> lastSeenMap = this.userPresenceCache.getLastSeenAtBatch(dedupedIds);
 
@@ -280,7 +277,7 @@ public class UserManager {
         return result;
     }
 
-    // ── 排行榜可见性 ──────────────────────────────────────────────────────────
+    
 
     @Transactional
     public void updateLeaderboardVisibility(String userId, String period, boolean isPublic) {
@@ -291,21 +288,19 @@ public class UserManager {
         this.saveVisibilityStateToDb(userId, period, isPublic);
     }
 
-    // ── 学习时长排行榜 ────────────────────────────────────────────────────────
+    
 
-    /**
-     * 查询学习时长排行榜（一次返回日榜/3日榜/7日榜/30日榜/总榜）。
-     */
+    
     public StudyLeaderboardResult getStudyLeaderboard(String userId) {
         this.getActiveUserOrThrow(userId);
         LocalDateTime now = LocalDateTime.now(this.appTimeZone);
         List<String> allIds = this.getFriendAndSelfIds(userId);
-        // 从数据库读取所有人的学习时长是否展示
+        
         Map<String, Map<String, VisibilityState>> visibilityStates = this.loadVisibilityStatesFromDb(allIds);
-        // 个人学习时长是否展示
+        
         LeaderboardPermissions permissions = this.buildPermissions(userId, visibilityStates);
 
-        // 按窗口统计所有人的学习时长
+        
         Map<String, Map<String, Long>> secondsByPeriod = new HashMap<>();
         LocalDate today = now.toLocalDate();
         secondsByPeriod.put(PERIOD_LAST_24H, this.sumStudySecondsSince(allIds, today));
@@ -314,7 +309,7 @@ public class UserManager {
         secondsByPeriod.put(PERIOD_LAST_30D, this.sumStudySecondsSince(allIds, today.minusDays(29)));
         secondsByPeriod.put(PERIOD_TOTAL, this.sumAllStudySeconds(allIds));
 
-        // 自己的学习时长
+        
         LeaderboardStats stats = new LeaderboardStats(
                 this.toMinutes(secondsByPeriod.get(PERIOD_LAST_24H).getOrDefault(userId, 0L)),
                 this.toMinutes(secondsByPeriod.get(PERIOD_LAST_3D).getOrDefault(userId, 0L)),
@@ -323,7 +318,7 @@ public class UserManager {
                 this.toMinutes(secondsByPeriod.get(PERIOD_TOTAL).getOrDefault(userId, 0L))
         );
 
-        // 构建时长排行榜
+        
         Map<String, UserDO> userMap = this.userDAO.findAllByIdIn(allIds).stream()
                 .collect(Collectors.toMap(UserDO::getId, u -> u));
         LeaderboardRankings rankings = new LeaderboardRankings(
@@ -337,7 +332,7 @@ public class UserManager {
         return new StudyLeaderboardResult(stats, rankings, permissions, now);
     }
 
-    // ── 私有方法 ──────────────────────────────────────────────────────────────
+    
 
     private long calcAddSeconds(UserPresenceCache.PresenceData prev, long clientTs, String sessionId, long seq, boolean active) {
         if (!active) return 0;
@@ -353,9 +348,7 @@ public class UserManager {
         return Math.min(deltaSeconds, this.maxHeartbeatDeltaSeconds);
     }
 
-    /**
-     * 统计用户集合的总学习秒数（全量累计）。
-     */
+    
     private Map<String, Long> sumAllStudySeconds(List<String> userIds) {
         Map<String, Long> result = new HashMap<>();
         for (Object[] row : this.userStudyDailyDAO.sumAllStudySeconds(userIds)) {
@@ -364,9 +357,7 @@ public class UserManager {
         return result;
     }
 
-    /**
-     * 统计用户集合从 startDate（含）起的累计学习秒数。
-     */
+    
     private Map<String, Long> sumStudySecondsSince(List<String> userIds, LocalDate startDate) {
         Map<String, Long> result = new HashMap<>();
         for (Object[] row : this.userStudyDailyDAO.sumStudySecondsSince(userIds, startDate)) {
@@ -375,9 +366,7 @@ public class UserManager {
         return result;
     }
 
-    /**
-     * 获取排行榜参与用户：好友 + 自己。
-     */
+    
     private List<String> getFriendAndSelfIds(String userId) {
         List<FriendRelationDO> relations = this.friendRelationDAO.findAllByUserAIdOrUserBIdOrderByIdDesc(userId, userId);
 
@@ -389,9 +378,7 @@ public class UserManager {
         return new ArrayList<>(ids);
     }
 
-    /**
-     * 构建单个周期的完整榜单。
-     */
+    
     private List<LeaderboardEntry> buildRankingEntries(
             String period,
             boolean canView,
@@ -430,16 +417,12 @@ public class UserManager {
         return entries;
     }
 
-    /**
-     * 秒转分钟，向下取整。
-     */
+    
     private long toMinutes(long seconds) {
         return Math.max(seconds, 0) / 60;
     }
 
-    /**
-     * 计算当前用户各周期是否可查看榜单。
-     */
+    
     private LeaderboardPermissions buildPermissions(String userId, Map<String, Map<String, VisibilityState>> visibilityStates) {
         Map<String, VisibilityState> myVisibility = visibilityStates.getOrDefault(userId, this.defaultVisibilityStateMap());
         VisibilityState v24h  = myVisibility.getOrDefault(PERIOD_LAST_24H,  VisibilityState.defaultVisible());
@@ -456,22 +439,20 @@ public class UserManager {
         );
     }
 
-    /**
-     * 批量从 DB 读取可见性；缺省为公开。
-     */
+    
     private Map<String, Map<String, VisibilityState>> loadVisibilityStatesFromDb(List<String> userIds) {
-        // 构建默认集
+        
         Map<String, Map<String, VisibilityState>> result = new HashMap<>();
         for (String userId : userIds) {
             result.put(userId, this.defaultVisibilityStateMap());
         }
 
-        // 读数据库
+        
         List<UserStudyVisibilityDO> rows = this.userStudyVisibilityDAO.findAllByUserIdInAndStatScopeIn(userIds, PERIODS);
-        // 用数据库覆盖默认集
+        
         LocalDateTime now = LocalDateTime.now();
         for (UserStudyVisibilityDO row : rows) {
-            // 当前公开且记录过公开时间时，检查冷却期是否已过
+            
             boolean canHide = true;
             if (row.isPublic() && row.getTimeSetPublic() != null) {
                 long elapsedMinutes = Duration.between(row.getTimeSetPublic(), now).toMinutes();
@@ -483,9 +464,7 @@ public class UserManager {
         return result;
     }
 
-    /**
-     * 构造默认可见性映射（全部公开）。
-     */
+    
     private Map<String, VisibilityState> defaultVisibilityStateMap() {
         Map<String, VisibilityState> map = new HashMap<>();
         for (String period : PERIODS) {
@@ -494,11 +473,7 @@ public class UserManager {
         return map;
     }
 
-    /**
-     * 写入或更新单条可见性记录。
-     * 公开→隐藏时：若上次设为公开距今不足 24 小时则拒绝（timeSetPublic==null 视为初始状态，直接允许）。
-     * 隐藏→公开时：无限制，同时记录 timeSetPublic。
-     */
+    
     private void saveVisibilityStateToDb(String userId, String statScope, boolean isPublic) {
         UserStudyVisibilityDO row = this.userStudyVisibilityDAO
                 .findByUserIdAndStatScope(userId, statScope)
@@ -509,7 +484,7 @@ public class UserManager {
                     return newRow;
                 });
         LocalDateTime now = LocalDateTime.now();
-        // 公开转隐藏时,并且之前有过公开时间的记录
+        
         if (!isPublic && row.isPublic() && row.getTimeSetPublic() != null) {
             long elapsedMinutes = Duration.between(row.getTimeSetPublic(), now).toMinutes();
             long remainingMinutes = HIDE_COOLDOWN_HOURS * 60 - elapsedMinutes;
@@ -517,7 +492,7 @@ public class UserManager {
                 throw new YiReadException(ErrCodes.VISIBILITY_HIDE_COOLDOWN_NOT_ELAPSED, remainingMinutes);
             }
         }
-        // 仅在"已存在的隐藏记录"切换回公开时记录时间，新建记录或重复确认公开不记录
+        
         if (isPublic && row.getId() != null && !row.isPublic()) {
             row.setTimeSetPublic(now);
         }
@@ -538,7 +513,7 @@ public class UserManager {
         }
     }
 
-    // ── Records ──────────────────────────────────────────────────────────────
+    
 
     public record UserInfo(
             String nick,
@@ -561,7 +536,7 @@ public class UserManager {
 
     public record PresenceSnapshot(
             boolean online,
-            // 最后一次在线时间；用户从未心跳过时为 null
+            
             Instant lastSeenAt
     ) {
         public static PresenceSnapshot offlineDefault() {

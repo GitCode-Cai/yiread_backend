@@ -8,9 +8,7 @@ import org.hibernate.generator.EventType;
 
 import java.time.Instant;
 
-/**
- * 便签
- */
+
 @Data
 @Entity
 @Table(name = "t_note")

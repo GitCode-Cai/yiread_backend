@@ -8,7 +8,6 @@ PORT_HTTP=6333
 PORT_GRPC=6334
 
 
-# 1) 如果容器存在：直接启动 + 补 restart policy
 if docker inspect "$NAME" >/dev/null 2>&1; then
   echo "[INFO] Container '$NAME' exists. Starting..."
   docker start "$NAME" >/dev/null || true
@@ -23,7 +22,6 @@ fi
 
 echo "[INFO] Container '$NAME' not found. Will create it with docker run."
 
-# 2) 防呆：检查端口是否被占用（被占用就退出，不去动别人）
 if ss -lnt "( sport = :$PORT_HTTP )" | grep -q LISTEN; then
   echo "[ERROR] Host port $PORT_HTTP is already in use. Not creating container."
   ss -lntp "( sport = :$PORT_HTTP )" || true
@@ -36,7 +34,6 @@ if ss -lnt "( sport = :$PORT_GRPC )" | grep -q LISTEN; then
   exit 1
 fi
 
-# 3) 防呆：确认数据目录存在
 if [[ ! -d "$HOST_STORAGE" ]]; then
   echo "[ERROR] Host storage dir not found: $HOST_STORAGE"
   echo "Please create it (with correct permissions) before running:"
@@ -44,7 +41,6 @@ if [[ ! -d "$HOST_STORAGE" ]]; then
   exit 1
 fi
 
-# 4) 创建容器
 docker run -d \
   --name "$NAME" \
   -p "$PORT_HTTP:$PORT_HTTP" \

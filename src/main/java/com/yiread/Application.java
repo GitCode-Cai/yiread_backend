@@ -101,7 +101,7 @@ public class Application implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/**") // 匹配的路径
+        registry.addMapping("/**") 
                 .allowedOrigins(
                         "https://yiread.tech",
                         "https://www.yiread.tech",
@@ -118,7 +118,7 @@ public class Application implements WebMvcConfigurer {
         AwsBasicCredentials awsCredential = AwsBasicCredentials.create(storageAk, storageSk);
 
         return S3Client.builder()
-                .region(Region.US_EAST_1) // 根据 do 的文档，region 必须设置为 US_EAST_1
+                .region(Region.US_EAST_1) 
                 .credentialsProvider(StaticCredentialsProvider.create(awsCredential))
                 .endpointOverride(URI.create(this.storageEndpoint))
                 .serviceConfiguration(S3Configuration.builder()

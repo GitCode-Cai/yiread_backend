@@ -13,11 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 线程安全的 SSE 连接注册表，管理 userId → List&lt;SseEmitter&gt; 映射。
- * 每个用户可同时维持多条 SSE 连接（如多个标签页/设备）。
- * 内置心跳机制：每 25 秒向所有活跃连接发送 SSE 注释行，防止 Nginx 因 proxy_read_timeout 断开连接。
- */
+
 @Component
 public class SseEmitterRegistry {
 
@@ -71,12 +67,9 @@ public class SseEmitterRegistry {
         }
     }
 
-    /**
-     * 注册并返回一个新 SseEmitter。同一用户可同时拥有多条连接。
-     * 连接断开时自动从注册表移除。
-     */
+    
     public SseEmitter register(String userId) {
-        // 0L 表示不超时，由客户端或服务器网络层控制生命周期
+        
         SseEmitter emitter = new SseEmitter(0L);
         List<SseEmitter> emitters = registry.computeIfAbsent(userId, k -> new CopyOnWriteArrayList<>());
         emitters.add(emitter);
@@ -92,9 +85,7 @@ public class SseEmitterRegistry {
         return emitter;
     }
 
-    /**
-     * 向指定用户的所有活跃连接推送 SSE 事件。
-     */
+    
     public void send(String userId, String eventName, Object data) {
         List<SseEmitter> emitters = registry.get(userId);
         if (emitters == null || emitters.isEmpty()) return;

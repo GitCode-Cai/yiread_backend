@@ -24,11 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Component
 public class LongMemoryCompactionWorker {
-    // 触发会话记忆压缩轮次阈值
+    
     private static final int LONG_MEMORY_TRIGGER_ROUNDS = 20;
-    // 每次尝试压缩的轮次数
+    
     private static final int LONG_MEMORY_COMPRESS_ROUNDS = 10;
-    // 会话记忆压缩最大输入字符数
+    
     private static final int LONG_MEMORY_COMPRESS_MAX_INPUT_CHARS = 12_000;
 
     private final ConversationDAO conversationDAO;
@@ -161,9 +161,7 @@ public class LongMemoryCompactionWorker {
         return true;
     }
 
-    /**
-     * 统计消息列表中完整的对话轮次数
-     */
+    
     private int countCompleteRounds(List<Message> messages) {
         if (messages == null || messages.isEmpty()) {
             return 0;
@@ -190,9 +188,7 @@ public class LongMemoryCompactionWorker {
         return rounds;
     }
 
-    /**
-     * 该方法会遍历消息列表，将用户消息和助手消息配对，形成对话轮次(一个轮次中的多条USER会被覆盖)
-     */
+    
     private List<ConversationRound> collectConversationRounds(List<Message> messages) {
         if (messages == null || messages.isEmpty()) {
             return List.of();
@@ -209,22 +205,22 @@ public class LongMemoryCompactionWorker {
             }
             String role = message.getMessageType().name();
             if ("USER".equals(role)) {
-                // 记录用户消息的索引和内容
+                
                 pendingUserIndex = i;
                 pendingUserText = StringUtils.defaultString(message.getText()).trim();
                 continue;
             }
-            // 如果不是助手消息或前面没有用户消息，则跳过
+            
             if (!"ASSISTANT".equals(role) || pendingUserIndex < 0) {
                 continue;
             }
-            // 创建新的对话轮次并添加到列表中
+            
             rounds.add(new ConversationRound(
                     pendingUserIndex,
                     i,
                     pendingUserText,
                     StringUtils.defaultString(message.getText()).trim()));
-            // 重置用户消息索引和内容
+            
             pendingUserIndex = -1;
             pendingUserText = null;
         }

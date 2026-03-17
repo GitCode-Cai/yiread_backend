@@ -32,9 +32,7 @@ public class QdrantHttpClient {
         this.baseUrl = "http://" + host + ":" + port;
     }
 
-    /**
-     * 确保集合存在（不存在则创建）。
-     */
+    
     public void ensureCollectionExists(String collectionName, int vectorSize) throws IOException, InterruptedException {
         if (isCollectionExists(collectionName)) {
             return;
@@ -78,9 +76,7 @@ public class QdrantHttpClient {
         }
     }
 
-    /**
-     * 批量 upsert 向量点。
-     */
+    
     public void upsert(String collectionName, List<Point> points) throws IOException, InterruptedException {
         Map<String, Object> body = Map.of(
                 "points", points
@@ -104,9 +100,7 @@ public class QdrantHttpClient {
         }
     }
 
-    /**
-     * 按过滤条件删除向量点。
-     */
+    
     public void deleteByFilter(String collectionName, Map<String, Object> filter) throws IOException, InterruptedException {
         Map<String, Object> body = Map.of(
                 "filter", filter
@@ -127,9 +121,7 @@ public class QdrantHttpClient {
         }
     }
 
-    /**
-     * 向量检索。
-     */
+    
     public List<ScoredPoint> search(String collectionName, float[] vector, int limit, Pair<String, Object> filter) throws IOException, InterruptedException {
         Map<String, Object> body = Map.of(
                 "vector", vector,

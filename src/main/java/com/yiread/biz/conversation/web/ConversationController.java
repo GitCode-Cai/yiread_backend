@@ -237,9 +237,7 @@ public class ConversationController {
         return Result.success(resp);
     }
 
-    /**
-     * 获取某对话下的所有置顶消息
-     */
+    
     @PostMapping("/pin/list")
     @Operation(summary = "获取置顶消息", description = "获取对话下所有置顶消息")
     public Result<PinListResp> listPinnedMessages(@Valid @RequestBody CidReq req) {
@@ -253,9 +251,7 @@ public class ConversationController {
                 .toList()));
     }
 
-    /**
-     * 置顶消息
-     */
+    
     @PostMapping("/pin/add")
     @Operation(summary = "置顶消息", description = "将指定消息置顶")
     public Result<Void> pinMessage(@Valid @RequestBody PinReq req) {
@@ -267,9 +263,7 @@ public class ConversationController {
         return Result.success();
     }
 
-    /**
-     * 取消置顶
-     */
+    
     @PostMapping("/pin/remove")
     @Operation(summary = "取消置顶", description = "取消指定消息的置顶状态")
     public Result<Void> unpinMessage(@Valid @RequestBody PinReq req) {
